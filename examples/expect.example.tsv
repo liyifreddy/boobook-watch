@@ -1,0 +1,3 @@
+# what should be running; comment a row out (do not delete) when the chain is wrapped up
+host	chain	home	plan_end	owner	note
+gpu-a	nightly_eval	/data/boobook/watch	08:30	alice	started by boobook-up

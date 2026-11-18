@@ -1,0 +1,11 @@
+{
+  "chain": "cpu_simulation",
+  "owner": "carol",
+  "plan_end": "06:00",
+  "stale_min": 45,
+  "gpus": [],
+  "steps": [
+    {"name": "simulate", "cmd": "bash /data/jobs/simulate.sh", "done": "/data/out/sim.DONE", "eta_min": 240,
+     "gpu_check": false}
+  ]
+}

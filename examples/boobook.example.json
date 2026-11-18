@@ -1,0 +1,39 @@
+{
+  "lang": "en",
+  "display_tz": null,
+  "watch_home": "/data/boobook/watch",
+  "own_users": [],
+  "gpu": {"backend": "auto"},
+  "disks": {"/": 1500, "/data": 5000},
+  "watchdog": {
+    "tick_s": 30, "dedup_s": 1800, "hourly_cap": 20,
+    "idle_min": 20, "idle_util": 5, "crash_retries": 3, "crash_rcs": [139, 134, -11, -6, 137],
+    "stale_min": 30, "empty_mem_mb": 2000, "empty_wait_min": 20, "continue_on_fail": true,
+    "snapshot_steps": true, "cpu_sample_s": 1.0,
+    "on_chain_end": null
+  },
+  "patrol": {
+    "hosts_file": "hosts.example.tsv",
+    "hosts_cmd": null,
+    "expect_file": "expect.example.tsv",
+    "expect_columns": ["host", "chain", "home", "plan_end", "owner", "note"],
+    "ssh": ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=25"],
+    "timeout_s": 90, "hb_stale_s": 300, "log_stale_s": 1800, "eta_late_s": 1800,
+    "other_gpu_mem_mb": 1000, "other_cpu_pct": 100, "load_per_cpu": 1.0,
+    "max_lines": 60, "out_dir": "patrol_out"
+  },
+  "relay": {
+    "ssh_config": null,
+    "python": "/usr/bin/python3",
+    "probe_path": "/opt/boobook/probe.py",
+    "allowed_root": "/data/"
+  },
+  "up": {"code_dir": "/data/boobook/code"},
+  "notify": {"sinks": [
+    {"type": "webhook", "enabled": false, "url_env": "BOOBOOK_WEBHOOK_URL", "levels": ["⛔"]},
+    {"type": "email", "enabled": false, "host": "smtp.example.org", "port": 587, "user": "alerts@example.org",
+     "password_env": "BOOBOOK_SMTP_PASSWORD", "from": "alerts@example.org", "to": ["you@example.org"], "levels": ["⛔"]},
+    {"type": "wandb", "enabled": false, "project": "boobook-watch", "levels": ["⛔"]},
+    {"type": "file", "enabled": false, "path": "/data/boobook/alerts.jsonl", "levels": ["⛔", "⚠️"]}
+  ]}
+}

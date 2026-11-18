@@ -1,0 +1,3 @@
+# alias	patrol	note   (aliases come from YOUR ssh config; no addresses here)
+gpu-a	yes	four-GPU box
+gpu-b	no	shut down for now

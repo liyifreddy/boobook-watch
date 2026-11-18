@@ -1,0 +1,14 @@
+{
+  "chain": "basic_two_steps",
+  "owner": "alice",
+  "plan_end": "08:30",
+  "exp_id": "exp-001",
+  "gpus": [0],
+  "steps": [
+    {"name": "s1_generate", "cmd": "bash /data/jobs/generate.sh", "cwd": "/data/jobs",
+     "done": "/data/out/exp-001/s1.DONE", "log": "/data/out/exp-001/s1.log",
+     "progress_regex": "episode (\\d+)/(\\d+)", "eta_min": 180},
+    {"name": "s2_evaluate", "cmd": "bash /data/jobs/evaluate.sh", "done": "/data/out/exp-001/s2.DONE",
+     "eta_min": 60, "needs_ok": true, "snapshot_dir": "/data/out/exp-001"}
+  ]
+}

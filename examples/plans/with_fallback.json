@@ -1,0 +1,12 @@
+{
+  "chain": "train_with_fallback",
+  "owner": "bob",
+  "plan_end": "07:00",
+  "gpus": [0, 1],
+  "crash_retries": 3,
+  "steps": [
+    {"name": "train", "cmd": "bash /data/jobs/train.sh", "done": "/data/out/train.DONE", "eta_min": 300,
+     "fallback": {"cmd": "bash /data/jobs/eval_current_checkpoint.sh", "done": "/data/out/train_fallback.DONE"}},
+    {"name": "eval", "cmd": "bash /data/jobs/eval.sh", "done": "/data/out/eval.DONE", "eta_min": 90, "needs_ok": true}
+  ]
+}

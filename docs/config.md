@@ -1,0 +1,48 @@
+# Configuration
+
+One JSON file; start from `examples/boobook.example.json`. Lookup: `--config PATH` → plan `"config"` →
+`$BOOBOOK_CONFIG` → built-in defaults (`boobook_watch/config.py`, every key commented there).
+Relative paths in `patrol.hosts_file`, `patrol.expect_file`, `patrol.out_dir` and `relay.ssh_config` are resolved
+against the file's directory.
+
+`boobook-up` gives each machine its own small config (`plans/<chain>.config.json`): `lang`, `messages`,
+`display_tz`, `watch_home`, `own_users`, `gpu`, `disks`, `watchdog`, three contention thresholds, and `notify`
+only if `up.send_notify` is true. Patrol commands and relay settings never go to the machine.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `lang` | `en` | `en` or `zh` message templates; `messages` overrides single templates |
+| `display_tz` | `null` in the example; `boobook-init` fills it | ONE IANA zone chosen by the user (e.g. `America/Chicago`). All machines show and read times in it; `boobook-up` copies it to the machine (if it is empty there, up uses your computer's zone). An invalid name stops the tool at start. Empty on a machine = that machine's own zone, with a note in events.log |
+| `host` | `null` | how this machine names itself in alerts (default: hostname) |
+| `watch_home` | `~/boobook/watch` | where chain directories live on the GPU machine |
+| `own_users` | `[]` | users whose processes count as "ours" in snapshots |
+| `gpu.backend` | `auto` | `auto` / `nvidia` / `none` / `fake` (tests: `fake_file` JSON) |
+| `disks` | `{"/": 1500}` | disk guard: path → minimum free MB, one threshold per disk (e.g. system `/` 1500, data disk 5000); every path must exist; plan may override |
+| `watchdog.*` | see file | tick, dedup window, hourly cap, idle / crash / stale / empty-wait knobs, `on_chain_end` hook |
+| `watchdog.gpu_unknown_policy` / `gpu_unknown_wait_min` | `wait` / 20 | a GPU step whose GPUs cannot be read: `wait` (⛔, never starts until the readout is back) or `start_after` (⛔, starts after the wait). CPU-only steps: `"gpus": []` or `"gpu_check": false` |
+| `watchdog.home_min_free_mb` | 200 | free space the chain directory's disk must keep before a new step starts (logs and status must stay writable) |
+| `watchdog.require_first_episode` / `first_episode_wait_min` | `false` / 30 | first-episode readout gate (`docs/plan-schema.md`): `true` refuses a plan without `first_episode`; how long the gated step may run without a complete readout |
+| `watchdog.first_episode_require` | `[{"path": "ok", "op": "true"}]` | what the first-episode readout must say: rules on dotted paths, `op` = `true` / `not_null` / `present`. An unknown op refuses the start |
+| `intake.require_intake` | `false` | `true` = an ordinary chain needs this card's passed intake credential (`<watch_home>/_intake/credential.json`) whose fingerprint still matches; checked by `boobook-up`, `start`, `run` and before every new process. Turn on only after every entry point on the card is the new one |
+| `intake.collect_cmd` / `readout_cmd` | `null` | intake protocol commands; templates with `{out}` (the fresh run dir, shell-quoted), `{seeds}`, `{rounds}`, `{run_id}`. `readout_cmd` must write `{out}/readout.json` (see plan-schema "Intake") |
+| `intake.seeds` / `rounds` / `pass_min` / `tools_version` / `gpus` | `[]` / 3 / 14 / `null` / `[0]` | the protocol: exactly `rounds` rounds of exactly these starts; pass = total exactly `rounds × len(seeds)` and passed ≥ `pass_min`; `tools_version` set = the readout must name that version |
+| `intake.episodes` | `null` | the collect step's per-episode JSONL (`{"file": "{out}/...", "id": [...], "t_start", "t_end"}`), source of the intake baseline |
+| `intake.env_sh` / `python` / `instance_id_cmd` | `null` / `python3` / `null` | fingerprint: the interpreter and `pip freeze` are read after sourcing `env_sh`; `instance_id_cmd` prints the instance id (unset = fingerprint unknown) |
+| `intake.fingerprint_paths` / `fingerprint_exclude` / `scan_timeout_s` | `[]` / `[]` / 300 | `{"root", "mode": "content"\|"stat", "include", "exclude"}` or `{"file"}`. Exclusions win: caches (`__pycache__/`, `*.pyc`, ...), `.git/`, logs / recordings / outputs / temp dirs, `_intake/`, `bt/`; the watch home is always excluded. Unreadable or timed-out scan = fingerprint unknown = refused |
+| `noise.enabled` / `slow_pct` / `window` / `k` / `require_pmon` | `false` / 30 / 3 / 5 / `false` | compute noise floor (records and marks yellow, never blocks): a step's episodes are slow when the median of the last `window` is above the baseline median by more than `slow_pct` %; the baseline is the first `k` exactly timed episodes (or the intake's) |
+| `watchdog.legacy_state_words` | `false` | `true` = status.json `state` carries the v1 display words (code in `state_code`), for readers written for v1 |
+| `patrol.hosts_file` | `hosts.tsv` | `alias <TAB> yes/no <TAB> note`; aliases resolve through **your** ssh config. This list (or `hosts_cmd`, or `--hosts`) is the whole list: a host that only appears in the expect file is named on the board as "not patrolled" and never contacted |
+| `patrol.hosts_cmd` | `null` | alternative: a shell command printing one alias per line (e.g. extract from your own inventory) |
+| `patrol.expect_file` / `expect_columns` | `expect.tsv` / host, chain, home, plan_end, owner, note | what should be running; a header row in the file overrides the column order |
+| `patrol.ssh` | `ssh -o BatchMode=yes -o ConnectTimeout=25` | how to reach machines; no host, port or key is stored by the tool |
+| `patrol.*_s`, `other_*`, `load_per_cpu` | see file | board thresholds (heartbeat, log, ETA, contention) |
+| `patrol.out_dir` | `patrol_out` | `board.md`, `last.json`, `history/` |
+| `patrol.one_chain_per_host` | `true` | more than one running chain on a machine -> ⚠️ contention naming the owners |
+| `patrol.ended_grace_min` | 60 | a chain that ended longer ago with unacknowledged alerts shows ONE ⚠️ "ACK / deregister" instead of its ⛔ every round |
+| `patrol.heartbeat_push` | `null` | command copying `local_patrol.json` to the relay after each local round (`{file}` = its path) |
+| `relay.local_heartbeat_file` / `local_stale_min` | `null` / 60 | relay: where that file lands; older than this -> ⚠️ "local patrol has not run" |
+| `watchdog.largest_dirs_budget_s` | 10 | when a disk is low, time spent finding its biggest directories (reported, never deleted) |
+| `relay.*` | see file | restricted-key forced command: python path, probe path on machines, allowed directory root, your ssh_config |
+| `up.code_dir` | `~/boobook/code` | where `boobook-up` copies the package on the machine (`~/` = the remote user's home) |
+| `up.send_notify` | `false` | copy `notify` to the machine config; off = sink settings stay on your computer |
+| `notify.sinks` | `[]` | optional pushes, see `docs/notify/` |

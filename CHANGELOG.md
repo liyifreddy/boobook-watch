@@ -1,0 +1,43 @@
+# Changelog
+
+## 0.1.0 (release candidate, not published)
+
+First release, merged from the two copies that were in use: the field-tested watchdog / patrol and the copy
+that added card intake and the noise floor.
+
+### Added
+- **Leftover sweep.** Every step's processes carry `BOOBOOK_CHAIN` / `BOOBOOK_STEP`; after each attempt, after a
+  stop and at the chain's end, processes still carrying the tag are terminated (SIGTERM, then SIGKILL) and
+  reported (`step_residue`); if any survive SIGKILL no new step starts (`residue_stuck`).
+- **Chain-tagged GPU processes on the board.** The probe names the chain of every tagged GPU process; the board
+  shows ⛔ for a finished chain whose processes still run, for tagged processes without a chain directory, and
+  for a GPU process of one of `own_users` that no chain watches.
+- **Plans need an owner.** `boobook-up` refuses a plan without `owner`.
+- **Start preflight.** Every step needs `name`, `cmd` and an absolute `done` path (`~/` is expanded on the
+  machine); on the machine the done flag's directory must be writable. Refused plans still get an expect row
+  ("start refused: <reason>"), corrected in place when the chain later starts.
+- **Restart keeps the previous end.** `ALL_DONE` / `CHAIN_FAIL` / `STOPPED` are renamed `*.keep_<stamp>`;
+  `status.json` carries `last_end_state` / `last_end_at` / `last_end_marker`.
+- **First episode first.** A gated step runs its first episode alone and goes on only when the readout file
+  passes the configured rules (`watchdog.first_episode_require`, default `ok == true`).
+- **Per-card GPU judgement.** "Is this card free / is someone else on it" is judged per GPU, not per machine.
+- **Card intake** (`boobook-intake`, `intake.*`, off by default) and **compute noise floor** (`noise.*`, off by
+  default). Design reviewed; code not yet independently reviewed.
+- `scripts/chain_done.sh`: exit 0 once any terminal flag exists.
+
+### Fixed
+- Stopping a step whose group leader was already gone returned at once and left its children running; the sweep
+  now runs in every case, and a normally finished step no longer overlaps with leftovers of the previous one.
+- `STOP` was treated as a terminal state by waiting scripts, so a backup could start before the step had been
+  killed; only `ALL_DONE`, `CHAIN_FAIL` and `STOPPED` count.
+- Waiting with `ls ALL_DONE CHAIN_FAIL STOPPED` waited for ever when one flag was missing (`chain_done.sh`).
+- A step-level gate could not stop later episodes inside the same step, and a machine-wide GPU check missed a
+  second card on the same machine (first-episode split; per-card judgement).
+- A relative `done` path, or a done directory that is not writable, was found only after the chain had started.
+- Exit code 137 (out of memory / killed from outside) and an adopted process that ended without a done flag were
+  not treated as crashes and were never re-run.
+
+### Known issues
+- The board's expect row of a running chain is rewritten to "start refused" when the same chain is started again
+  with a bad plan.
+- The watchdog cannot report anything when the provider stops the machine; rely on the patrol or the relay.

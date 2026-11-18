@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+patrol_out*/
+# deployment files hold real machine names: keep them outside this tree
+/boobook.json
+/expect.tsv
+/hosts.tsv
+*.bak_*
+*.before_*
