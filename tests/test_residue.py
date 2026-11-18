@@ -68,6 +68,30 @@ class StepBoundaryResidue(unittest.TestCase):
         wd.residue_block = True
         self.assertFalse(wd.gate(0, step), "with a survivor of an earlier attempt no new step may start")
 
+    def test_a_process_that_takes_a_moment_to_die_after_sigkill_is_not_stuck(self):
+        """A GPU process needs seconds to exit after SIGKILL (driver teardown; seen on a real card). Checking
+        right after the signal reported it as surviving SIGKILL and stopped the chain."""
+        from unittest import mock
+        from boobook_watch import watchdog as W
+        plan = write_plan(self.tmp, {"chain": "resid4", "gpus": [], "owner": "tester",
+                                     "steps": [{"name": "s1", "cmd": "true", "done": self.flag("s1")}]})
+        cfg, _ = make_cfg(self.tmp, watchdog={"tick_s": 0.1, "kill_grace_s": 2})
+        wd = W.Watchdog(plan, cfg=cfg)
+        killed_at = []
+
+        def fake_kill(pid, sig):
+            if sig == signal.SIGKILL:
+                killed_at.append(time.time())
+
+        def fake_alive(pid):            # ignores SIGTERM; gone 0.6 s after SIGKILL
+            return not killed_at or time.time() - killed_at[0] < 0.6
+        with mock.patch.object(wd, "tagged_procs", return_value=[999999]), \
+                mock.patch.object(W.os, "kill", fake_kill), mock.patch.object(W.P, "pid_alive", fake_alive):
+            left = wd.sweep("s1", "test")
+        self.assertEqual(left, [], "the process died 0.6 s after SIGKILL; it must not count as stuck")
+        ev = [e for e in events(cfg, "resid4") if e.get("kind") == "step_residue"]
+        self.assertTrue(ev and "SIGKILL for 1" in ev[-1]["did"], ev)
+
 
 if __name__ == "__main__":
     unittest.main()

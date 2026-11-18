@@ -657,6 +657,9 @@ class Watchdog:
                 os.kill(p, signal.SIGKILL)
             except OSError:
                 pass
+        end = time.time() + float(self.cfg["watchdog"]["kill_grace_s"])   # a GPU process takes seconds to exit
+        while time.time() < end and any(P.pid_alive(p) for p in left):    # even after SIGKILL (driver teardown)
+            time.sleep(min(0.5, self.tick))
         dead = [p for p in left if P.pid_alive(p)]
         self.residue = [{"pid": p, "cmd": P.cmdline(p, 80)} for p in pids]
         self.alert("⛔", "step_residue",
