@@ -92,11 +92,12 @@ def step_succeeded(rc, has_done, how):
 
 def is_crash(how, rc, has_done, crash_rcs):
     """A step that ended by itself, left no done flag, and died as a crash: a crash exit code
-    (139 / 134 / SIGSEGV / SIGABRT from the config, plus 137 = OOM or an outside SIGKILL), or an adopted
-    process whose exit code we never saw (rc None). -> bool."""
+    (139 / 134 / SIGSEGV / SIGABRT from the config, plus 137 / -9 = OOM or an outside SIGKILL: 137 when a shell
+    reports its killed child, -9 when the step's own leader was killed), or an adopted process whose exit code we
+    never saw (rc None). -> bool."""
     if how != "exit" or has_done:
         return False
-    return rc is None or int(rc) in (set(int(x) for x in crash_rcs) | {137})
+    return rc is None or int(rc) in (set(int(x) for x in crash_rcs) | {137, -9})
 
 
 def resolve_home(plan, cfg):

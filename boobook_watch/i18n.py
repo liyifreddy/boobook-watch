@@ -47,7 +47,7 @@ EN = {
     "adopt_what": "watchdog restarted and found this step's process PID {pid} still alive",
     "adopt_did": "watching it (no exit code available; only the done flag counts)",
     "adopt_todo": "find out why the watchdog restarted (watchdog.out)",
-    "crash_retry_what": "process crashed (rc={rc}: 139 / 134 / -11 / -6, 137 = OOM or killed from outside, "
+    "crash_retry_what": "process crashed (rc={rc}: 139 / 134 / -11 / -6, 137 / -9 = OOM or killed from outside, "
                         "None = adopted process whose exit code was never seen) without a done flag",
     "crash_retry_did": "re-running it unchanged (retry {n} / {lim})",
     "crash_retry_todo": "nothing; if it still crashes after {lim} retries a ⛔ follows",
@@ -262,7 +262,7 @@ ZH = {
     "adopt_what": "看门狗重起了，发现这步的进程 PID {pid} 还活着",
     "adopt_did": "接着看它（拿不到退出码，结束时只认完成标志）",
     "adopt_todo": "看一下看门狗为什么重起过（watchdog.out）",
-    "crash_retry_what": "进程崩溃退出（rc={rc}：139 / 134 / -11 / -6，137 = OOM 或被外面 kill，None = 接管的进程拿不到退出码），"
+    "crash_retry_what": "进程崩溃退出（rc={rc}：139 / 134 / -11 / -6，137 / -9 = OOM 或被外面 kill，None = 接管的进程拿不到退出码），"
                         "没写完成标志",
     "crash_retry_did": "原样重跑（第 {n} / {lim} 次）",
     "crash_retry_todo": "不用；重跑 {lim} 次后还崩会另报 ⛔",

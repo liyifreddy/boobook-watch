@@ -35,8 +35,8 @@ that added card intake and the noise floor.
 - A step-level gate could not stop later episodes inside the same step, and a machine-wide GPU check missed a
   second card on the same machine (first-episode split; per-card judgement).
 - A relative `done` path, or a done directory that is not writable, was found only after the chain had started.
-- Exit code 137 (out of memory / killed from outside) and an adopted process that ended without a done flag were
-  not treated as crashes and were never re-run.
+- Exit code 137 / -9 (out of memory / killed from outside; -9 when the step's own leader is killed) and an adopted
+  process that ended without a done flag were not treated as crashes and were never re-run.
 
 ### Known issues
 - The board's expect row of a running chain is rewritten to "start refused" when the same chain is started again

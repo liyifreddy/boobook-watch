@@ -19,6 +19,7 @@ def main():
     check(is_crash("exit", 139, False, crs) is True, "rc=139 -> 崩溃重跑（原样保留）")
     check(is_crash("exit", 1, False, crs) is False, "rc=1 普通失败 -> 不重跑")
     check(is_crash("exit", 0, False, crs) is False, "rc=0 但没写 done -> 不算崩溃（no_done）")
+    check(is_crash("exit", -9, False, crs) is True, "rc=-9（步的进程本身被 SIGKILL / OOM）没写 done -> 崩溃重跑")
     check(is_crash("stopped", 137, False, crs) is False, "人为停下的 -> 不算崩溃")
 
     # ---- end to end, a real chain in /tmp: first try exits 137, the re-run writes its done flag

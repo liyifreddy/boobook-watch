@@ -64,7 +64,7 @@ directory, and for a GPU process of one of `own_users` that no chain watches.
 ### Restart
 A restarted watchdog renames the previous run's `ALL_DONE` / `CHAIN_FAIL` / `STOPPED` to `<name>.keep_<stamp>`
 (never deleted, never overwritten) and records `last_end_state` / `last_end_at` / `last_end_marker` in
-`status.json`. Exit codes 139 / 134 / -11 / -6 and 137 (out of memory or killed from outside), and an adopted
+`status.json`. Exit codes 139 / 134 / -11 / -6 and 137 / -9 (out of memory or killed from outside), and an adopted
 process whose exit code was never seen, count as crashes and use the `crash_retries` budget.
 
 ### Waiting for a chain to end
