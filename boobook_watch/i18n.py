@@ -229,6 +229,24 @@ EN = {
     "adopt_orphans_what": "watchdog restarted; this step's group leader PID {pid} is gone but its processes {pids} are still running (watched until they end; the done flag is judged only then)",
     "owner_default": "the chain owner",
     "dur_min": "{m} min", "dur_h": "{h:.1f} h",
+    # ---- boobook-done
+    "done_no_dir": "no such chain directory: {dir}",
+    "done_yes": "chain {chain} has ended ({flag})",
+    "done_not_yet": "chain {chain} has not ended yet",
+    # ---- steward (optional agent after a patrol round)
+    "st_prompt_head": "This is steward round {n} at {ts}. Below is this round's patrol board; the full record is {last}.\nActions you may ask for (one line each, `ACTION: <name> key=value ...`; anything else is refused):\n{actions}",
+    "st_no_board": "(no board yet: the patrol has not written board.md)",
+    "st_skipped": "[skipped · {ts}] the previous steward round is still running (round.lock held); this one did not start",
+    "st_round": "[steward round {n} · {ts}]",
+    "st_no_cmd": "- steward.cmd is not set; nothing was started",
+    "st_agent_silent": "- the agent wrote nothing (rc={rc}); see {dir}",
+    "st_action_ran": "- ran: {line} · rc={rc}",
+    "st_action_refused": "- refused: {line} · {why}",
+    "st_why_not_whitelisted": "not in steward.actions",
+    "st_why_bad_arg": "arguments must be key=value plain tokens",
+    "st_why_args_mismatch": "arguments do not match the action's template",
+    "st_why_rate_limit": "already ran action_max_per_hour times in the last hour",
+    "st_round_end": "this round: agent rc={rc} · ran {done} · refused {refused}",
 }
 
 ZH = {
@@ -451,6 +469,24 @@ ZH = {
     "adopt_orphans_what": "看门狗重起了；这步的组长 PID {pid} 已经退出，但组里的进程 {pids} 还在跑（接着看到它们都结束，之后才判完成标志）",
     "owner_default": "链的主人",
     "dur_min": "{m} 分钟", "dur_h": "{h:.1f} 小时",
+    # ---- boobook-done
+    "done_no_dir": "没有这个链目录：{dir}",
+    "done_yes": "链 {chain} 已结束（{flag}）",
+    "done_not_yet": "链 {chain} 还没结束",
+    # ---- 值守（巡查后可选起的 agent）
+    "st_prompt_head": "这是第 {n} 轮值守，{ts}。下面是这一轮的巡查板子，完整记录在 {last}。\n你可以请求的动作（一行一个，`ACTION: <名字> key=value ...`；别的一律拒绝）：\n{actions}",
+    "st_no_board": "（还没有板子：巡查没写 board.md）",
+    "st_skipped": "【跳过 · {ts}】上一轮值守还没做完（round.lock 占着），这一轮不起",
+    "st_round": "【值守第 {n} 轮 · {ts}】",
+    "st_no_cmd": "- 没配 steward.cmd，什么都没起",
+    "st_agent_silent": "- agent 没写东西（rc={rc}），见 {dir}",
+    "st_action_ran": "- 做了：{line} · rc={rc}",
+    "st_action_refused": "- 拒绝：{line} · {why}",
+    "st_why_not_whitelisted": "不在 steward.actions 白名单里",
+    "st_why_bad_arg": "参数只能是 key=value 的简单词",
+    "st_why_args_mismatch": "参数和这个动作的模板对不上",
+    "st_why_rate_limit": "近一小时已经做满 action_max_per_hour 次",
+    "st_round_end": "这一轮：agent rc={rc} · 做了 {done} 件 · 拒绝 {refused} 件",
 }
 
 LANGS = {"en": EN, "zh": ZH}

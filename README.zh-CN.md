@@ -74,6 +74,8 @@ WSL 下 `nvidia-smi` 列不出 GPU 进程：快照里没有 GPU 进程，算力�
 
 ## 怎么用它：长跑里学到的五条
 
+一条链怎么挂、怎么接力、谁盯谁：`docs/how-it-works.md`；运行手册：`docs/operating.md`；判链结束 `boobook-done` 和可选的 agent 值守：`docs/steward.md`（中文值守准则例子 `examples/steward_guide.zh.md`）。
+
 1. **「会话」也要看门，不只看链。** 在机器上起活的 agent 或人，在机器上留标记文件（`<名字>_DONE`、`STOP_<名字>`）
    和一个硬停守护（到点停新集、到点硬停、写截止日志）。决定这台机器的人读标记，不读进程表。
 2. **关机由标记驱动，不由人记。** 机器上一个小循环只认 `RELEASE_READY` 才释放自己；这个标记只在备份核过、

@@ -460,6 +460,9 @@ def run_round(cfg, hosts=None, extra_homes=(), mode="stdin", runner=subprocess.r
             f.write("\n\n---\n\n<!-- round %s rc=%d -->\n\n" % (rec["ts"], rec["rc"]) + text)
     if mode != "relay":
         push_heartbeat(cfg, out_dir, rec)
+    if (cfg.get("steward") or {}).get("enabled"):
+        from . import steward
+        steward.kick(cfg, out_dir)
     print(text, end="")
     return rec["rc"]
 

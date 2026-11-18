@@ -69,8 +69,9 @@ process whose exit code was never seen, count as crashes and use the `crash_retr
 
 ### Waiting for a chain to end
 Wait for ANY of the three terminal flags, never for all of them and never for `STOP` (a request, written before
-the step has been killed): `scripts/chain_done.sh <watch_home> <chain>` exits 0 once one of `ALL_DONE`,
-`CHAIN_FAIL`, `STOPPED` exists.
+the step has been killed): `boobook-done <chain> [--home <watch_home>]` exits 0 once one of `ALL_DONE`,
+`CHAIN_FAIL`, `STOPPED` exists, 1 while none does, 2 if the chain directory does not exist. On a machine without
+the package, `scripts/chain_done.sh <watch_home> <chain>` does the same in plain sh.
 
 ## Chain directory
 `<watch_home>/<chain>/`: `status.json` · `events.log` · `logs/` · `pids/<step>.pid` (`PID start_ticks mode try`;

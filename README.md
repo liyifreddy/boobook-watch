@@ -127,6 +127,8 @@ after de-duplication: file, e-mail, wandb, webhook (`docs/notify/`). Why we defa
 
 ## Operating it: what the long run taught
 
+How a chain is hung, handed over and watched: `docs/how-it-works.md`. Operating rules: `docs/operating.md`. `boobook-done` and the optional agent steward: `docs/operating.md`, `docs/steward.md`.
+
 The tool watches chains. A fleet also needs a few habits around it:
 
 1. **Watch the sessions, not only the chains.** Agents or people that start work on a machine should leave

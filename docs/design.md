@@ -87,6 +87,9 @@ stopped recurring once the rules were in place; that is an observation, not a pr
 
 ## Next step (not implemented): a cloud agent acting under a charter
 
+A first, smaller form now exists as the optional steward (`docs/steward.md`, off by default): one agent per
+patrol round, writing notes and running only whitelisted actions. The charter-driven agent below is still open.
+
 The patrol role is today a person or a chat session given a written card. The natural next layer is an
 always-on agent that reads the board every round and **acts within a written charter**: a short, versioned
 document listing which board lines it may handle and how (e.g. "chain finished and machine idle → call the

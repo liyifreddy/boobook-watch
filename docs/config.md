@@ -48,3 +48,20 @@ only if `up.send_notify` is true. Patrol commands and relay settings never go to
 | `up.code_dir` | `~/boobook/code` | where `boobook-up` copies the package on the machine (`~/` = the remote user's home) |
 | `up.send_notify` | `false` | copy `notify` to the machine config; off = sink settings stay on your computer |
 | `notify.sinks` | `[]` | optional pushes, see `docs/notify/` |
+
+## Agent steward (`steward`, off by default)
+
+After each patrol round, optionally start one agent command with the board and a guide; it may only run
+actions you whitelisted. Off = the patrol is unchanged. Details: `docs/steward.md`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `steward.enabled` | `false` | start the steward after every patrol round |
+| `steward.cmd` | `null` | shell template; `{prompt_file}` `{round_dir}` `{board}` `{last_json}`; stdout = the agent's text. Make the agent's own tools read-only |
+| `steward.guide` | `null` | the guide prepended to every prompt (start from `examples/steward_guide.en.md` / `.zh.md`) |
+| `steward.timeout_s` / `max_lines` | 600 / 40 | agent time limit; lines of its text copied into `steward.md` |
+| `steward.actions` | `{}` | whitelist: name → `"command {key}"` or `{"cmd": ..., "help": ...}`; values are plain tokens, shell-quoted |
+| `steward.action_max_per_hour` / `action_timeout_s` | 1 / 300 | the same action with the same arguments at most this often per hour; time limit per action |
+| `steward.out_dir` | `null` | default `<patrol.out_dir>/steward/` (journal, `actions.jsonl`, `rounds/`, `round.lock`) |
+| `steward.detach` | `true` | the patrol starts the steward in the background and does not wait |
+

@@ -95,9 +95,20 @@ DEFAULTS = {
     "up": {"code_dir": "~/boobook/code",   # on the machine; "~/" = the remote user's home
            "send_notify": False},          # copy notify.sinks into the machine's config (off: secrets stay on your computer)
     "notify": {"sinks": []},                # default: nothing is pushed; events.log is always written
+    # optional agent steward after each patrol round (steward.py, docs/steward.md): off = the patrol is unchanged
+    "steward": {
+        "enabled": False,
+        "cmd": None,                        # shell template: {prompt_file} {round_dir} {board} {last_json}; stdout = the agent's text
+        "guide": None,                      # the steward guide (examples/steward_guide.en.md is a start)
+        "timeout_s": 600, "max_lines": 40,
+        "actions": {},                      # whitelist: name -> "command template {key}" or {"cmd": ..., "help": ...}
+        "action_max_per_hour": 1, "action_timeout_s": 300,
+        "out_dir": None,                    # default <patrol.out_dir>/steward
+        "detach": True,                     # the patrol does not wait for the agent
+    },
 }
 
-PATH_KEYS = [("patrol", "hosts_file"), ("patrol", "expect_file"), ("patrol", "out_dir"), ("relay", "ssh_config")]
+PATH_KEYS = [("patrol", "hosts_file"), ("patrol", "expect_file"), ("patrol", "out_dir"), ("relay", "ssh_config"), ("steward", "guide"), ("steward", "out_dir")]
 
 
 def _merge(base, over):
