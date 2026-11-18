@@ -74,9 +74,10 @@ class Card:
             f.write(textwrap.dedent('''
                 import json, os, sys
                 out = sys.argv[1]; res = json.load(open(os.path.join(out, "results.json"))); rounds = {}
+                run_id = sys.argv[2] if len(sys.argv) > 2 else None
                 for e in res:
                     rounds.setdefault(e["round"], []).append({k: e[k] for k in ("seed", "strict", "rec_path", "rec_ok")})
-                d = {"rounds": [{"round": r, "episodes": v} for r, v in sorted(rounds.items())],
+                d = {"run_id": run_id, "rounds": [{"round": r, "episodes": v} for r, v in sorted(rounds.items())],
                      "tools_version": "tools-0.3", "report_path": os.path.join(out, "report.md")}
                 json.dump(d, open(os.path.join(out, "readout.json"), "w"))
             '''))
@@ -85,7 +86,7 @@ class Card:
                                    "driver": "550.54"}], "apps": []})
         intake = {"require_intake": True, "seeds": SEEDS, "rounds": 3, "pass_min": 14, "gpus": [0],
                   "collect_cmd": "%s %s {out} {seeds} {rounds}" % (sys.executable, self.prod),
-                  "readout_cmd": "%s %s {out}" % (sys.executable, self.read),
+                  "readout_cmd": "%s %s {out} {run_id}" % (sys.executable, self.read),
                   "episodes": {"file": "{out}/episodes.jsonl", "id": ["episode_file"]},
                   "python": self.fakepy, "env_sh": self.env_sh, "instance_id_cmd": "echo inst-0001",
                   "fingerprint_paths": [{"root": self.code, "mode": "content"}, {"file": self.env_sh}],

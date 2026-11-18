@@ -119,15 +119,39 @@ exist yet. Under the card lock `<watch_home>/_host.lock` it checks that no other
 then writes the credential `pending` (an earlier `pass` is gone from that moment). s1 collects, s2 reads out
 (`needs_ok`, `continue_on_fail` false). The readout `{out}/readout.json`:
 ```json
-{"rounds": [{"round": 1, "episodes": [{"seed": 11, "strict": true, "rec_path": "...", "rec_ok": true}, ...]}, ...],
- "tools_version": "0.34", "report_path": "..."}
+{"run_id": "<this run_id>",
+ "rounds": [{"round": 1, "episodes": [{"seed": 11, "strict": true, "rec_path": "...", "rec_ok": true}, ...]}, ...],
+ "tools_version": "0.34", "report_path": "...",
+ "values": {"0": {"11": 0.93, "12": 0.88}, "1": {"11": 0.93, "12": 0.88}}}
 ```
+`run_id` must be this run's (pass `{run_id}` to `readout_cmd`), and every `rec_path` (a relative path is taken
+from the run dir) must exist inside this run's dir: an old readout or old recordings never pass a new run.
+`values` is optional and used only by the card check below (one number per start, per GPU).
 Pass = exactly `rounds` rounds numbered 1..N, each with exactly the configured starts, every recording there,
 `strict` true/false (null = could not judge), `tools_version` recorded, total exactly `rounds × starts`, passed ≥
 `pass_min`; and the fingerprint after the run equal to the one before. Otherwise `fail` (judged, not good enough)
 or `void` (cancelled, readout unreadable, environment changed). A restart continues the same run only while the
 credential is still `pending` for it and the fingerprint is unchanged. `<run dir>/boxes_line.txt` holds the line
 for your machine list. `boobook-intake show` prints the credential on the card.
+
+The intake plan is compared whole with the generated one: any extra key (`on_chain_end`, a step's `fallback` or
+`cwd`, `crash_retries`, ...) refuses it; only `host` may differ. Starting a plan whose run has already ended is
+refused and leaves the credential as it is (make a new plan to check again). While the admission runs, `start`
+waits for the watchdog's verdict (state `admitting`) instead of timing out; the fingerprint is computed once, by
+the watchdog under the card lock. A chain whose step process is still alive counts as running for the intake,
+even if its watchdog died or was refused at a restart.
+
+### Card check (`intake.enabled`)
+The intake becomes a two-part check that publishes one credential. Part 1 `hw` (read-only, seconds, per GPU):
+`nvidia-smi --query-gpu=...ecc.errors.uncorrected.volatile/aggregate.total`, `nvidia-smi -q -d ROW_REMAPPER`, and
+`dmesg` lines `NVRM: Xid (PCI:...)` on that GPU's own PCI address (dmesg is the host's: Xids on other addresses
+do not count). Hardware Xids 48/63/64/74/79/92/94/95/119/120 mark the GPU bad; 13/31/43/109 are only noted.
+Unreadable values (ECC `N/A`, no dmesg in a container) make that GPU `unknown`, never `bad`.
+Part 2 `proto`: the protocol runs on the protocol GPUs that are not bad (given to the steps as
+`BOOBOOK_INTAKE_GPUS`, comma-separated), and the readout's `values` are compared per start with the card's
+baseline (`_intake/proto_baseline.json`, from the first passed run's lowest good GPU) within `proto_tol`. The
+credential gets `hw` (per GPU `ok` / `bad` / `unknown` with reasons), `proto` and `bad_gpus`; ordinary chains that
+ask for a GPU in `bad_gpus` are refused, the other GPUs stay usable.
 
 The fingerprint: every card's GPU UUID and driver, the instance id, interpreter path and version, `pip freeze`
 (package names normalized per PEP 503, versions / URLs / paths / hashes kept as they are, sorted), each

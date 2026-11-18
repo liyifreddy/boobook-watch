@@ -42,6 +42,7 @@ data-generation chains around the clock; the rules below about leftover processe
   fresh directory and publishes a credential only if it passes with an unchanged fingerprint; with
   `intake.require_intake` no other chain starts without it. `noise.enabled` records per-episode times, who else is
   on the card, a baseline with a quality label, and yellow "may be disturbed" intervals next to the run.
+  `intake.enabled` adds a hardware check per GPU and bad-GPU marking (`docs/plan-schema.md`, "Card check").
 - **Contention records** – who else was on the GPU and CPU at each step start and end, in a snapshot you can
   keep next to the experiment.
 

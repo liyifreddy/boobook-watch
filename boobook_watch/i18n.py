@@ -13,6 +13,7 @@ EN = {
     "nothing": "nothing",
     # ---- modes / states (display only; files store the codes)
     "mode_main": "main", "mode_crash_retry": "crash retry", "mode_fallback": "fallback", "mode_adopted": "adopted", "mode_first_episode": "first episode",
+    "state_admitting": "checking admission", "start_admitting": "{chain}: admission check running on this card (fingerprint), waiting for its verdict",
     "state_registered": "registered", "state_running": "running", "state_waiting_gpu": "waiting for empty GPU",
     "state_waiting_disk": "waiting for disk", "state_done": "all done", "state_done_fallback": "all done ({names} used fallback)",
     "state_done_with_failures": "done with failures", "state_stopped": "stopped", "state_watchdog_error": "watchdog error",
@@ -345,6 +346,7 @@ ZH = {
     "ack_line": "{by} 处理了前面的告警：{note}",
     "nothing": "不用",
     "mode_main": "正式", "mode_crash_retry": "崩后重跑", "mode_fallback": "退路", "mode_adopted": "接管", "mode_first_episode": "第一集",
+    "state_admitting": "准入检查中", "start_admitting": "{chain}：卡上在做准入检查（算指纹），等它出结果",
     "state_registered": "登记", "state_running": "跑着", "state_waiting_gpu": "等卡空", "state_waiting_disk": "等盘",
     "state_done": "全部完成", "state_done_fallback": "全部完成（{names} 走了退路）", "state_done_with_failures": "完成但有失败",
     "state_stopped": "已停", "state_watchdog_error": "看门狗出错",

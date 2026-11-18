@@ -33,9 +33,10 @@ UNKNOWN = "unknown"
 
 DEFAULT_INCLUDE = ["*.py", "*.pyx", "*.c", "*.cpp", "*.h", "*.cu", "*.so", "*.sh", "*.json", "*.yaml", "*.yml",
                    "*.toml", "*.cfg", "*.ini", "requirements*.txt"]
-# excluded before anything is included: run caches, version-control internals, logs / recordings / outputs / temp
-DEFAULT_EXCLUDE = ["__pycache__/", "*.pyc", "*.pyo", ".pytest_cache/", "*.egg-info/", "build/", ".git/",
-                   "*.log", "runs/", "rec/", "out*/", "tmp/", "logs/", "_intake/"]
+# excluded before anything is included, at any depth: caches and version-control internals
+DEFAULT_EXCLUDE = ["__pycache__/", "*.pyc", "*.pyo", ".pytest_cache/", "*.egg-info/", ".git/", "*.log", "_intake/"]
+# excluded only directly under the scanned root (a source package called build/ or outlier/ deeper down is code)
+DEFAULT_EXCLUDE_TOP = ["runs/", "rec/", "out/", "outputs/", "tmp/", "logs/"]
 
 
 def _sha(text):
@@ -118,6 +119,7 @@ def scan(spec, forced=(), extra_exclude=(), deadline=None):
         return None, "%s is not a readable directory" % root
     inc = spec.get("include") or (DEFAULT_INCLUDE if mode == "content" else ["*"])
     exc = DEFAULT_EXCLUDE + list(spec.get("exclude") or []) + list(extra_exclude or [])
+    top = [] if spec.get("default_exclude") is False else DEFAULT_EXCLUDE_TOP
     errors = []
     lines = []
     for dp, dns, fns in os.walk(root, onerror=lambda e: errors.append("%s: %s" % (getattr(e, "filename", "?"), e))):
@@ -128,7 +130,7 @@ def scan(spec, forced=(), extra_exclude=(), deadline=None):
         for d in sorted(dns):
             rel = os.path.normpath(os.path.join(reld, d))
             full = os.path.join(dp, d)
-            if _match(rel, d, True, exc) or _under(full, forced):
+            if _match(rel, d, True, exc) or (reld == "." and _match(rel, d, True, top)) or _under(full, forced):
                 continue
             keep.append(d)
         dns[:] = keep
@@ -234,6 +236,11 @@ def fingerprint(cfg, runner=subprocess.run, forced_exclude=()):
     parts["pip_freeze"] = _sha(normalize_freeze(out)) if out is not None else None
     if out is None:
         why.append("pip freeze: %s" % w)
+    if c.get("env_sh"):            # the environment the fingerprint was taken under is part of it
+        d, w = scan({"file": c["env_sh"]})
+        parts["env_sh"] = d
+        if d is None:
+            why.append("env_sh: %s" % w)
     home = os.path.expanduser(cfg.get("watch_home") or "")
     forced = [intake_dir(home), home] + list(forced_exclude)
     deadline = time.time() + float(c.get("scan_timeout_s", 300))
@@ -250,9 +257,203 @@ def fingerprint(cfg, runner=subprocess.run, forced_exclude=()):
     return {"digest": digest, "parts": parts, "why": why}
 
 
+# ------------------------------------------------------------------ card check, part 1: hardware (read-only)
+HW_XID = {48, 63, 64, 74, 79, 92, 94, 95, 119, 120}   # memory ECC, row remapping, fell off the bus, GSP
+SOFT_XID = {13, 31, 43, 109}                          # program errors: noted, never judged
+HW_QUERY = ("nvidia-smi --query-gpu=index,uuid,pci.bus_id,driver_version,ecc.errors.uncorrected.volatile.total,"
+            "ecc.errors.uncorrected.aggregate.total --format=csv,noheader,nounits")
+
+
+def hw_enabled(cfg):
+    return bool(icfg(cfg).get("enabled"))
+
+
+def hw_required(cfg):
+    v = icfg(cfg).get("hw_required")
+    return hw_enabled(cfg) if v is None else bool(v) and hw_enabled(cfg)
+
+
+def pci_key(bus_id):
+    """'00000000:8A:00.0' (nvidia-smi) and 'PCI:0000:8a:00' (dmesg) -> '0000:8a:00'."""
+    m = re.search(r"([0-9A-Fa-f]+):([0-9A-Fa-f]{2}):([0-9A-Fa-f]{2})", bus_id or "")
+    return ("%s:%s:%s" % (m.group(1)[-4:].rjust(4, "0"), m.group(2), m.group(3))).lower() if m else None
+
+
+def _num(v):
+    try:
+        return int(str(v).strip())
+    except ValueError:
+        return None           # N/A, [Not Supported], empty: unreadable, not zero
+
+
+def parse_remap(text):
+    """nvidia-smi -q -d ROW_REMAPPER -> {pci_key: {"pending": bool|None, "failure": bool|None}}."""
+    out, cur = {}, None
+    for ln in (text or "").splitlines():
+        m = re.match(r"^GPU\s+([0-9A-Fa-f:.]+)\s*$", ln.strip())
+        if m:
+            cur = pci_key(m.group(1))
+            out[cur] = {"pending": None, "failure": None}
+            continue
+        if cur is None or ":" not in ln:
+            continue
+        k, v = [x.strip() for x in ln.split(":", 1)]
+        yes = {"yes": True, "no": False}.get(v.lower())
+        if k.lower() == "pending":
+            out[cur]["pending"] = yes
+        elif k.lower().startswith("remapping failure"):
+            out[cur]["failure"] = yes
+    return out
+
+
+def parse_xid(text):
+    """dmesg -> {pci_key: [xid, ...]}. dmesg is the host's: only lines naming a PCI address count for that address."""
+    out = {}
+    for ln in (text or "").splitlines():
+        m = re.search(r"NVRM: Xid \(PCI:([0-9A-Fa-f:]+)\):\s*(\d+)", ln)
+        if m:
+            out.setdefault(pci_key(m.group(1)), []).append(int(m.group(2)))
+    return out
+
+
+def _hw_sources(cfg, runner):
+    """-> (query csv text | None, remap text | None, dmesg text | None, why for the query)."""
+    g = cfg.get("gpu") or {}
+    if g.get("backend") == "fake":
+        try:
+            with open(os.path.expanduser(g.get("fake_file") or ""), encoding="utf-8") as f:
+                h = json.load(f).get("hw") or {}
+        except (OSError, ValueError) as e:
+            return None, None, None, "fake gpu file: %r" % e
+        return h.get("query"), h.get("remap"), h.get("dmesg"), None if h.get("query") is not None else "no hw in fake file"
+    if g.get("backend") == "none":
+        return None, None, None, "gpu backend none"
+    q, w = _sh(HW_QUERY, runner, timeout=60)
+    rm, _ = _sh("nvidia-smi -q -d ROW_REMAPPER", runner, timeout=60)
+    dm, _ = _sh("dmesg 2>/dev/null", runner, timeout=30)
+    return q, rm, (dm if dm and dm.strip() else None), (None if q is not None else "nvidia-smi: %s" % w)
+
+
+def hw_check(cfg, runner=subprocess.run):
+    """Read-only, a few seconds, judged per GPU. -> {"driver", "count", "dmesg": read|unreadable, "error",
+    "gpus": [{"index", "uuid", "pci", "state": ok|bad|unknown, "why": [...], "notes": [...]}]}.
+    A value that cannot be read is noted and makes that check unknown; it never marks a GPU bad."""
+    q, rm, dm, err = _hw_sources(cfg, runner)
+    res = {"driver": None, "count": 0, "dmesg": "read" if dm is not None else "unreadable", "error": err, "gpus": []}
+    if q is None:
+        return res
+    remap = parse_remap(rm) if rm else None
+    xids = parse_xid(dm) if dm is not None else None
+    for ln in q.strip().splitlines():
+        f = [x.strip() for x in ln.split(",")]
+        if len(f) < 6:
+            continue
+        idx = _num(f[0])
+        key = pci_key(f[2])
+        res["driver"] = res["driver"] or f[3]
+        why, notes, unread = [], [], []
+        for label, v in (("volatile", f[4]), ("aggregate", f[5])):
+            n = _num(v)
+            if n is None:
+                unread.append("ECC %s %s" % (label, v or "-"))
+            elif n > 0:
+                why.append("uncorrectable ECC (%s) %d" % (label, n))
+        r = (remap or {}).get(key)
+        if r is None or (r["pending"] is None and r["failure"] is None):
+            unread.append("row remapping")
+        else:
+            if r["pending"]:
+                why.append("row remapping pending")
+            if r["failure"]:
+                why.append("row remapping failure")
+        if xids is None:
+            unread.append("Xid (dmesg unreadable)")
+        else:
+            mine = xids.get(key) or []
+            hard = sorted(set(x for x in mine if x in HW_XID))
+            if hard:
+                why.append("hardware Xid %s on %s" % (",".join(map(str, hard)), key))
+            soft = sorted(set(x for x in mine if x not in HW_XID))
+            if soft:
+                notes.append("Xid %s (not judged)" % ",".join(map(str, soft)))
+        notes += ["not readable: %s" % u for u in unread]
+        state = "bad" if why else ("unknown" if unread else "ok")
+        res["gpus"].append({"index": idx, "uuid": f[1], "pci": key, "state": state, "why": why, "notes": notes})
+    res["count"] = len(res["gpus"])
+    if not res["gpus"]:
+        res["error"] = "nvidia-smi listed no GPU"
+    return res
+
+
+def hw_state(hw, index):
+    for g in (hw or {}).get("gpus") or []:
+        if g.get("index") == int(index):
+            return g["state"]
+    return "unknown"
+
+
+def hw_bad(hw):
+    return sorted(g["index"] for g in (hw or {}).get("gpus") or [] if g.get("state") == "bad")
+
+
+# ------------------------------------------------------------------ card check, part 2: protocol numbers vs baseline
+def proto_baseline_path(home):
+    return os.path.join(intake_dir(home), "proto_baseline.json")
+
+
+def proto_compare(cfg, home, summary, rec):
+    """The readout may carry "values": {gpu: {seed: number}} (one number per start, per GPU it ran on).
+    Each GPU is compared with the card's baseline for this protocol (the first passed run's reference GPU), or,
+    with no baseline yet, with the lowest good GPU of this run; a GPU off by more than intake.proto_tol on any
+    start is added to bad_gpus. -> (state, why). No values = nothing to compare (noted, state unchanged)."""
+    vals = (summary or {}).get("values")
+    bad = set(rec.get("bad_gpus") or [])
+    if not isinstance(vals, dict) or not vals:
+        rec["proto"] = {"compared": False, "why": "readout has no per-GPU values"}
+        return "pass", None
+    tol = float(icfg(cfg).get("proto_tol", 0))
+    pd = rec["protocol"]
+    try:
+        with open(proto_baseline_path(home), encoding="utf-8") as f:
+            base = json.load(f)
+        if base.get("protocol") != pd:
+            base = None
+    except (OSError, ValueError):
+        base = None
+    good = sorted((g for g in vals if int(g) not in bad), key=int)
+    if base:
+        ref, ref_from = base["values"], "baseline %s" % base.get("run_id")
+    elif good:
+        ref, ref_from = vals[good[0]], "GPU %s of this run" % good[0]
+    else:
+        ref, ref_from = None, None
+    detail = {}
+    for g in sorted(vals, key=int):
+        if ref is None:
+            break
+        off = [str(sd) for sd, v in ref.items()
+               if not isinstance(vals[g].get(sd), (int, float)) or abs(vals[g][sd] - v) > tol]
+        if off:
+            bad.add(int(g))
+            detail[g] = "starts %s differ from %s" % (",".join(off), ref_from)
+    rec["bad_gpus"] = sorted(bad)
+    rec["proto"] = {"compared": True, "against": ref_from, "tol": tol, "mismatch": detail}
+    usable = [g for g in protocol(cfg)["gpus"] if int(g) not in bad]
+    if not usable:
+        return "fail", "every protocol GPU is bad (%s)" % ", ".join("%s: %s" % kv for kv in detail.items()) or "hw"
+    if not base and good and good[0] not in detail:
+        tmp = proto_baseline_path(home) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"protocol": pd, "run_id": rec["run_id"], "gpu": good[0], "values": vals[good[0]]}, f)
+        os.replace(tmp, proto_baseline_path(home))
+    return "pass", None
+
+
 # ------------------------------------------------------------------ readout
-def judge_readout(path, cfg):
-    """-> (state, why, summary). state: pass | fail | void ("void" = the readout itself could not be read)."""
+def judge_readout(path, cfg, run_id=None, run_dir=None):
+    """-> (state, why, summary). state: pass | fail | void ("void" = the readout itself could not be read).
+    With run_id / run_dir (always, from finish): the readout must name this run_id and every recording must
+    exist inside this run's directory, so an old readout or old recordings never pass a new run."""
     c = protocol(cfg)
     try:
         with open(path, encoding="utf-8") as f:
@@ -261,6 +462,9 @@ def judge_readout(path, cfg):
         return "void", "readout unreadable: %s" % e, None
     if not isinstance(d, dict) or not isinstance(d.get("rounds"), list):
         return "void", "readout has no rounds list", None
+    if run_id is not None and d.get("run_id") != run_id:
+        return "fail", "readout run_id %r is not this run (%s)" % (d.get("run_id"), run_id), None
+    rd_real = os.path.realpath(os.path.expanduser(run_dir)) if run_dir else None
     want_seeds = sorted(c["seeds"])
     rounds = d["rounds"]
     if len(rounds) != c["rounds"]:
@@ -280,6 +484,11 @@ def judge_readout(path, cfg):
             rp = e.get("rec_path")
             if e.get("rec_ok") is not True or not isinstance(rp, str) or not rp or (os.path.isabs(rp) and not os.path.exists(rp)):
                 return "fail", "round %s seed %s: recording missing or unreadable (%s)" % (r.get("round"), e.get("seed"), rp), None
+            if rd_real:
+                full = os.path.realpath(os.path.join(rd_real, os.path.expanduser(rp)))
+                if not full.startswith(rd_real + "/") or not os.path.exists(full):
+                    return "fail", "round %s seed %s: recording %s is not in this run's directory" % (
+                        r.get("round"), e.get("seed"), rp), None
             if not isinstance(e.get("strict"), bool):
                 return "fail", "round %s seed %s: strict is %r (tools could not judge)" % (r.get("round"), e.get("seed"),
                                                                                           e.get("strict")), None
@@ -292,6 +501,8 @@ def judge_readout(path, cfg):
         return "fail", "tools_version %s, protocol says %s" % (tv, c["tools_version"]), None
     need_total = c["rounds"] * len(want_seeds)
     summary = {"passed": passed, "total": total, "tools_version": tv, "report_path": d.get("report_path")}
+    if isinstance(d.get("values"), dict):
+        summary["values"] = d["values"]
     if total != need_total or need_total == 0:
         return "fail", "total %d, need exactly %d" % (total, need_total), summary
     if passed < c["pass_min"]:
@@ -392,11 +603,15 @@ def check_intake_plan(plan, cfg):
         want = make_plan(cfg, plan.get("host") or "", rid)
     except ValueError as e:
         return str(e)
-    for k in ("chain", "intake", "continue_on_fail", "gpus"):
+    # the whole plan, not a few keys: anything extra (on_chain_end, a step's fallback / cwd, crash_retries ...) would
+    # run without a credential. Only "host" is free (it names the machine, it runs nothing).
+    extra = sorted(set(plan) - set(want) - {"host"})
+    if extra:
+        return "intake plan carries keys the protocol does not have: %s" % ", ".join(extra)
+    for k in sorted(set(want) - {"host", "steps"}):
         if plan.get(k) != want[k]:
             return "intake plan %s differs from the configured protocol" % k
-    if [(s.get("name"), s.get("cmd"), s.get("done"), bool(s.get("needs_ok"))) for s in plan.get("steps", [])] != \
-            [(s["name"], s["cmd"], s["done"], bool(s.get("needs_ok"))) for s in want["steps"]]:
+    if plan.get("steps") != want["steps"]:
         return "intake plan steps differ from the configured protocol"
     return None
 
@@ -434,15 +649,39 @@ def _pid_in(path):
         return None
 
 
-def running_chains(home, but=None):
-    """Chains registered and alive right now, other than `but`: the watchdog holds its lock AND wrote
-    registered.pid (under the host lock) in this same run. A watchdog that holds its lock but has not
-    registered yet is the other side of a race and is not counted (it will see us when it registers)."""
+def live_step_pids(chain_home):
+    """Step processes recorded in <chain>/pids/*.pid that are still alive (PID and start time match)."""
+    from . import probe as P
     out = []
-    for lk in glob.glob(os.path.join(os.path.expanduser(home), "*", "watchdog.lock")):
+    for pf in glob.glob(os.path.join(chain_home, "pids", "*.pid")):
+        try:
+            with open(pf) as fh:
+                f = fh.read().split()
+            pid = int(f[0])
+        except (OSError, ValueError, IndexError):
+            continue
+        if len(f) > 1 and P.pid_alive(pid) and P.proc_start(pid) == f[1]:
+            out.append(os.path.basename(pf)[:-4])
+    return out
+
+
+def running_chains(home, but=None):
+    """Chains that use this card right now, other than `but`:
+      - a step process of the chain is alive (whatever its watchdog does: refused at restart and adopting it,
+        or dead), or
+      - the watchdog holds its lock AND wrote registered.pid (under the host lock) in this same run.
+    A watchdog that holds its lock but has not registered and runs no step is the other side of a race and is
+    not counted (it will see us when it registers)."""
+    out = []
+    root = os.path.expanduser(home)
+    for d in sorted(glob.glob(os.path.join(root, "*", "pids"))):
+        name = os.path.basename(os.path.dirname(d))
+        if name != but and not name.startswith("_") and live_step_pids(os.path.dirname(d)):
+            out.append(name)
+    for lk in glob.glob(os.path.join(root, "*", "watchdog.lock")):
         d = os.path.dirname(lk)
         name = os.path.basename(d)
-        if name == but or name.startswith("_"):
+        if name == but or name.startswith("_") or name in out:
             continue
         reg = _pid_in(os.path.join(d, "registered.pid"))
         if reg is None or reg != _pid_in(os.path.join(d, "watchdog.pid")):
@@ -464,9 +703,17 @@ def required(cfg):
     return bool(icfg(cfg).get("require_intake"))
 
 
-def admission(cfg, plan, home, fp=None, runner=subprocess.run):
+def bad_gpus_hit(plan, cred):
+    """The plan's GPUs that the card check marked bad (hw or protocol) -> sorted list."""
+    bad = set(int(x) for x in (cred or {}).get("bad_gpus") or [])
+    return sorted(int(g) for g in (plan.get("gpus") or []) if int(g) in bad)
+
+
+def admission(cfg, plan, home, fp=None, runner=subprocess.run, cheap=False):
     """May an ordinary chain start / launch a new process on this card now? -> None (yes) or why not.
-    An intake plan is judged by check_intake_plan instead. first_episode.exempt never releases admission."""
+    An intake plan is judged by check_intake_plan instead. first_episode.exempt never releases admission.
+    cheap=True (before start, off the card lock): credential and bad GPUs only, no fingerprint; the watchdog
+    computes the fingerprint once, under the host lock."""
     if not required(cfg):
         return None
     if is_intake(plan):
@@ -476,6 +723,11 @@ def admission(cfg, plan, home, fp=None, runner=subprocess.run):
         return "no intake credential on this card (run boobook-intake first)"
     if cred.get("state") != "pass":
         return "intake credential is %s%s" % (cred.get("state"), (" (%s)" % cred["why"]) if cred.get("why") else "")
+    hit = bad_gpus_hit(plan, cred)
+    if hit:
+        return "GPU %s marked bad by the card check %s" % (",".join(map(str, hit)), cred.get("run_id"))
+    if cheap:
+        return None
     fp = fp or fingerprint(cfg, runner)
     if fp["digest"] == UNKNOWN:
         return "fingerprint unknown: %s" % "; ".join(fp["why"][:3])
@@ -506,11 +758,13 @@ def start_check(plan, cfg, home, runner=subprocess.run):
         if others:
             return "other chains are running on this card: %s" % ", ".join(others)
         cred = read_credential(home) or {}
+        if cred.get("run_id") == plan["run_id"] and cred.get("state") in ("pass", "fail", "void"):
+            return "intake %s already ended (%s); make a new plan to check again" % (plan["run_id"], cred.get("state"))
         rd = os.path.expanduser(plan["intake"]["run_dir"])
         if os.path.exists(rd) and not (cred.get("state") == "pending" and cred.get("run_id") == plan["run_id"]):
             return "intake run dir %s already exists (every intake starts from a fresh dir: make a new plan)" % rd
         return None
-    return admission(cfg, plan, home, runner=runner)
+    return admission(cfg, plan, home, runner=runner, cheap=True)
 
 
 def begin(plan, cfg, home, runner=subprocess.run):
@@ -525,24 +779,36 @@ def begin(plan, cfg, home, runner=subprocess.run):
     rid = plan["run_id"]
     rd = os.path.expanduser(plan["intake"]["run_dir"])
     cred = read_credential(home) or {}
-    fp = fingerprint(cfg, runner)
     base = {"run_id": rid, "run_dir": rd, "protocol": plan["intake"]["protocol"]}
     if cred.get("state") == "pending" and cred.get("run_id") == rid and os.path.isdir(rd):
+        fp = fingerprint(cfg, runner)
         if fp["digest"] == UNKNOWN or fp["digest"] != cred.get("fp_before"):
             why = "fingerprint %s at restart (before: %s)" % (
                 "unknown" if fp["digest"] == UNKNOWN else "changed", (cred.get("fp_before") or "-")[:12])
             write_credential(home, dict(cred, state="void", why=why))
             return None, False, why
         return fp, True, None
+    # refusing to start never touches the card's credential: a re-start of an ended plan (a boot script restarting
+    # every plan) or a reused run dir is refused, and the pass / fail that is there stays as it is
+    if cred.get("run_id") == rid and cred.get("state") in ("pass", "fail", "void"):
+        return None, False, "intake %s already ended (%s); make a new plan to check again" % (rid, cred.get("state"))
     if os.path.exists(rd):
-        why = "intake run dir %s already exists and is not this run's pending intake" % rd
-        write_credential(home, dict(base, state="void", why=why, fp_before=None))
-        return None, False, why
+        return None, False, "intake run dir %s already exists and is not this run's pending intake" % rd
+    fp = fingerprint(cfg, runner)
+    hw = hw_check(cfg, runner) if hw_enabled(cfg) else None
+    if hw is not None:
+        fp["hw"] = hw
+        usable = [g for g in protocol(cfg)["gpus"] if hw_state(hw, g) != "bad"]
+        if hw_required(cfg) and (hw.get("error") or not usable):
+            why = "card check hw: %s" % (hw.get("error") or "every protocol GPU is bad (%s)" % hw_bad(hw))
+            write_credential(home, dict(base, state="fail", why=why, fp_before=None, hw=hw, bad_gpus=hw_bad(hw)))
+            return None, False, why
     if fp["digest"] == UNKNOWN:
         why = "fingerprint unknown: %s" % "; ".join(fp["why"][:3])
         write_credential(home, dict(base, state="void", why=why, fp_before=None))
         return None, False, why
-    write_credential(home, dict(base, state="pending", fp_before=fp["digest"], parts=fp["parts"], t_start=int(time.time())))
+    write_credential(home, dict(base, state="pending", fp_before=fp["digest"], parts=fp["parts"], t_start=int(time.time()),
+                                **({"hw": hw, "bad_gpus": hw_bad(hw)} if hw is not None else {})))
     os.makedirs(rd)
     return fp, False, None
 
@@ -558,12 +824,16 @@ def finish(plan, cfg, home, outcome, fp_before, runner=subprocess.run):
     rec = {"run_id": rid, "run_dir": rd, "protocol": plan["intake"]["protocol"], "fp_before": fp_before["digest"],
            "parts": fp_before["parts"], "t_start": cur.get("t_start"), "t_end": int(time.time()),
            "readout": readout_file(plan)}
+    if "hw" in cur:
+        rec["hw"], rec["bad_gpus"] = cur["hw"], list(cur.get("bad_gpus") or [])
     if outcome in ("stopped", "error"):
         return write_credential(home, dict(rec, state="void", why="intake %s before its readout" % outcome))
     if outcome != "done":
         return write_credential(home, dict(rec, state="fail", why="intake steps failed: %s" % outcome))
-    state, why, summary = judge_readout(readout_file(plan), cfg)
+    state, why, summary = judge_readout(readout_file(plan), cfg, run_id=rid, run_dir=rd)
     rec["summary"] = summary
+    if state == "pass" and hw_enabled(cfg):
+        state, why = proto_compare(cfg, home, summary, rec)
     if state == "pass":
         fp2 = fingerprint(cfg, runner)
         rec["fp_after"] = fp2["digest"]

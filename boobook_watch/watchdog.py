@@ -74,7 +74,7 @@ from . import notify as N          # noqa: E402
 from . import probe as P           # noqa: E402
 from .i18n import t                # noqa: E402
 
-RUNNING_STATES = ("registered", "running", "waiting_gpu", "waiting_disk")
+RUNNING_STATES = ("admitting", "registered", "running", "waiting_gpu", "waiting_disk")
 PLAN_KEYS = ("idle_min", "idle_util", "crash_retries", "crash_rcs", "stale_min", "empty_mem_mb", "empty_wait_min",
              "continue_on_fail", "snapshot_steps", "on_chain_end")
 
@@ -636,6 +636,9 @@ class Watchdog:
                        WATCH_CHAIN=self.chain, WATCH_STEP=st["name"])   # WATCH_* kept for steps written for v1
             if self.deadline.get("no_new_after"):     # a step that runs many episodes checks this file before each one
                 env["BOOBOOK_STOP_NEW"] = os.path.join(self.home, "STOP_NEW")
+            if self.is_intake:        # the protocol runs on every protocol GPU that passed the hardware check
+                bad = set((self.intake_fp or {}).get("hw") and IN.hw_bad(self.intake_fp["hw"]) or [])
+                env["BOOBOOK_INTAKE_GPUS"] = ",".join(str(g) for g in IN.protocol(self.cfg)["gpus"] if int(g) not in bad)
             p = subprocess.Popen(["bash", "-c", cmd], stdout=lf, stderr=subprocess.STDOUT, cwd=st.get("cwd") or None,
                                  env=env, start_new_session=True)
         pidf = os.path.join(self.home, "pids", "%s.pid" % st["name"])
@@ -1116,16 +1119,22 @@ class Watchdog:
         self.keep_previous_end(stamp)
         refusal = None
         gated = self.is_intake or IN.required(self.cfg)
+        if gated:                     # seen by `start` at once; the fingerprint under the host lock may take minutes
+            self.state = "admitting"
+            self.write_status()
         # "nothing else runs here" / "the card's credential holds" and registering, under one card-wide lock;
         # registered.pid = this watchdog is registered (an intake counts it as a running chain)
         try:
             with IN.host_lock(self.home_root, float(IN.icfg(self.cfg).get("host_lock_timeout_s", 600))):
                 if gated:
                     refusal = self.intake_admit()
+                if not refusal or not self.is_intake and self.live_steps():
+                    self.state = "registered"
                 if not refusal:
                     self.put(os.path.join(self.home, "registered.pid"), "%d\n" % os.getpid())
                 self.write_status()
         except TimeoutError as e:
+            self.state = "registered"
             if gated:
                 refusal = str(e)
         self.write_status()           # register first, before anything that could alert
@@ -1231,17 +1240,7 @@ class Watchdog:
     # ---------------- intake and noise floor
     def live_steps(self):
         """Steps whose recorded process is still alive (PID and start time match): those are adopted, not refused."""
-        out = []
-        for pf in glob.glob(os.path.join(self.home, "pids", "*.pid")):
-            try:
-                with open(pf) as fh:
-                    f = fh.read().split()
-                pid = int(f[0])
-            except (OSError, ValueError, IndexError):
-                continue
-            if len(f) > 1 and P.pid_alive(pid) and P.proc_start(pid) == f[1]:
-                out.append(os.path.basename(pf)[:-4])
-        return out
+        return IN.live_step_pids(self.home)
 
     def intake_admit(self):
         if self.is_intake:
@@ -1390,12 +1389,28 @@ def cmd_start(a, cfg):
         p = subprocess.Popen(args + ["run", os.path.abspath(a.plan)],
                              stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, env=env)
     wait_s = float(os.environ.get("BOOBOOK_START_WAIT", "20"))
+    # the admission (fingerprint under the card lock) may take minutes; while THIS watchdog says "admitting" we
+    # keep waiting for its verdict, up to the card lock timeout plus the fingerprint's own timeouts
+    admit_s = float(os.environ.get("BOOBOOK_ADMIT_WAIT") or
+                    float(IN.icfg(cfg).get("host_lock_timeout_s", 600)) + float(IN.icfg(cfg).get("scan_timeout_s", 300)) + 600)
     sp = os.path.join(home, "status.json")
-    while time.time() - t_start < wait_s:      # success = THIS watchdog wrote its registration, not just "process started"
+    admitting = False
+    while time.time() - t_start < (admit_s if admitting else wait_s):   # success = THIS watchdog registered
         try:
             with open(sp, encoding="utf-8") as f:
-                if json.load(f).get("watchdog_pid") == p.pid:
+                d = json.load(f)
+            if d.get("watchdog_pid") == p.pid:
+                if d.get("state") == "done_with_failures":     # refused at admission: report its exit below
+                    try:
+                        p.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        pass
+                elif d.get("state") != "admitting":
                     break
+                elif not admitting:
+                    admitting = True
+                    print(t(cfg, "start_admitting", chain=plan["chain"]))
+                    sys.stdout.flush()
         except (OSError, ValueError):
             pass
         rc = p.poll()
@@ -1409,7 +1424,7 @@ def cmd_start(a, cfg):
             return 2
         time.sleep(0.1)
     else:
-        print(t(cfg, "start_timeout", chain=plan["chain"], s=int(wait_s), out=outp))
+        print(t(cfg, "start_timeout", chain=plan["chain"], s=int(admit_s if admitting else wait_s), out=outp))
         return 2
     print(t(cfg, "started", chain=plan["chain"], pid=p.pid, home=home))
     try:

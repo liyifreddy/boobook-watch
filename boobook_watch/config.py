@@ -54,6 +54,9 @@ DEFAULTS = {
     # card intake check (intake.py, docs/config.md): off until every entry point on the card is the new one
     "intake": {
         "require_intake": False,            # true = an ordinary chain needs a passed intake credential on the card
+        "enabled": False,                   # card check: hardware part (hw) + protocol numbers vs baseline, bad_gpus
+        "hw_required": None,                # with enabled: no credential unless the hw part ran (None = same as enabled)
+        "proto_tol": 0,                     # protocol numbers: max abs difference per start from the baseline
         "collect_cmd": None,                # template: {out} fresh run dir, {seeds}, {rounds}, {run_id}
         "readout_cmd": None,                # template: {out}; must write {out}/readout.json (structured readout)
         "seeds": [], "rounds": 3, "pass_min": None,   # pass_min: must be set when intake is used "tools_version": None, "gpus": [0],

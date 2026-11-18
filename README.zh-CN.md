@@ -24,6 +24,7 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 - **卡进场体检和算力底噪**（默认关）：`boobook-intake` 在新目录里跑一个固定协议，指纹前后不变且通过才发凭证；
   开 `intake.require_intake` 后，没凭证的卡不起普通链。`noise.enabled` 记逐集用时、卡上还有谁、带质量标签的基线，
   并在产物旁标出「可能受干扰」的黄色区间。
+  开 `intake.enabled` 后体检多一段逐卡硬件检查、坏卡单独标出（见 `docs/plan-schema.md`「Card check」）。
 - **争用快照**：每步起止时卡上和 CPU 上还有谁，存在实验目录旁边。
 
 ## 部署目录和代码目录分开

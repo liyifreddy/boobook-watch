@@ -185,7 +185,7 @@ def host_cmd(cfg, host, module, args):
         remote_dir(code), cfg["patrol"]["remote_python"], module, " ".join(q(x) for x in args))], {}
 
 
-def copy(a, cfg, plan, runner):
+def copy(a, cfg, plan, runner, registered=True):
     if is_local(cfg, a.host):
         return copy_local(a, cfg, plan)
     chain = plan["chain"]
@@ -205,6 +205,9 @@ def copy(a, cfg, plan, runner):
             runner(scp + [a.plan, "%s:%s/%s" % (a.host, scp_dir(code), plan_rel)], check=True)
             runner(scp + [cfg_local, "%s:%s/%s" % (a.host, scp_dir(code), cfg_rel)], check=True)
     except (subprocess.CalledProcessError, OSError) as e:
+        if not registered:          # the early path registers nothing before this: the refusal is the row
+            return refuse(cfg, a.host, chain, "copying to %s failed (%s); nothing started" % (a.host, e),
+                          plan.get("watch_home") or cfg["watch_home"])
         print(t(cfg, "up_copy_fail", host=a.host, err=e), file=sys.stderr)
         return 2
     return 0
@@ -213,7 +216,7 @@ def copy(a, cfg, plan, runner):
 def copy_and_check(a, cfg, plan, runner):
     """require_intake / intake plan: copy first, then ask the card whether this plan may start (nothing registered yet)."""
     chain = plan["chain"]
-    if copy(a, cfg, plan, runner):
+    if copy(a, cfg, plan, runner, registered=False):
         return 2
     plan_rel, cfg_rel = _paths(chain)
     argv, kw = host_cmd(cfg, a.host, "intake", ["--config", cfg_rel, "check", plan_rel])
