@@ -16,8 +16,8 @@
    notify secrets stay on your computer unless up.send_notify is true;
 3. `boobook-box --config <that file> start` there: it returns 0 only after the watchdog has registered.
 With intake.require_intake on (or for the intake plan boobook-intake makes) the order is copy -> ask the card
-whether this plan may start (`boobook_watch.intake check`) -> register -> start; a refusal there registers
-nothing and starts nothing.
+whether this plan may start (`boobook_watch.intake check`) -> register -> start; a refusal there starts
+nothing and, like every other refusal, leaves one "起链被拒：<why>" row in the expect file.
 If the chain already has a row in the expect file, no row is added. Pushes nothing.
 """
 from __future__ import annotations
@@ -175,9 +175,12 @@ def copy_and_check(a, cfg, plan, runner):
         remote_dir(cfg["up"]["code_dir"]), cfg["patrol"]["remote_python"], q(cfg_rel), q(plan_rel))],
         capture_output=True, text=True)
     if r.returncode != 0:
-        print((r.stdout or "") + (r.stderr or ""), end="", file=sys.stderr)
-        print("⛔ %s: intake admission refused on %s; nothing registered, nothing started" % (chain, a.host), file=sys.stderr)
-        return 2
+        said = ((r.stdout or "") + (r.stderr or "")).strip()
+        if said:
+            print(said, file=sys.stderr)
+        last = said.splitlines()[-1].lstrip("⛔ ").strip() if said else "rc %s" % r.returncode
+        return refuse(cfg, a.host, chain, "intake admission refused on %s: %s; nothing started" % (a.host, last),
+                      plan.get("watch_home") or cfg["watch_home"])
     return 0
 
 
@@ -229,8 +232,7 @@ def main(argv=None, runner=subprocess.run):
     if IN.is_intake(plan):          # only the plan boobook-intake makes for this protocol
         why = IN.check_intake_plan(plan, cfg)
         if why:
-            print("⛔ %s: %s" % (chain, why), file=sys.stderr)
-            return 2
+            return refuse(cfg, a.host, chain, why, home)
     early = IN.required(cfg) or IN.is_intake(plan)
     if early:
         # admission is checked on the card before the chain is registered anywhere: copy, check, then expect + start

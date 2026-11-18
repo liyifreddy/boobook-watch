@@ -46,7 +46,7 @@ def main():
 
         p = {"chain": "t", "steps": [{"name": "s1", "cmd": "true", "done": "~/x/s1.DONE"}]}
         w = why(p, cfg)
-        check(w and "不是绝对路径" in w, "done 用 ~ -> 拒（看门狗不展开它）：%s" % w)
+        check(w is None, "done 用 ~/ -> 先展开再判，展开后是绝对路径就放行：%s" % w)
 
         # a plan whose done flags live on the card: accepted locally (these paths cannot be judged here) …
         card = {"chain": "t", "steps": [

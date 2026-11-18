@@ -104,6 +104,8 @@ def scan_tree(root, deny=None):
     for d, dirs, files in os.walk(root):
         dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
         for fn in files:
+            if fn == ".git":        # a git worktree's ".git" is a file pointing at the main repository
+                continue
             p = os.path.join(d, fn)
             if os.path.abspath(p) == os.path.abspath(HASH_FILE):
                 continue

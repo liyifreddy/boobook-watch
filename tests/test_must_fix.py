@@ -149,10 +149,15 @@ class UpEntry(Base):
         self.assertEqual(copied["cfg"]["display_tz"], "Asia/Tokyo")
 
     def test_plan_without_owner_is_refused(self):
-        pp = write_plan(self.tmp, {"chain": "noowner", "gpus": [0], "steps": [], "plan_end": "08:30"})
+        pp = write_plan(self.tmp, {"chain": "noowner", "gpus": [0], "plan_end": "08:30",
+                                   "steps": [{"name": "s1", "cmd": "true", "done": self.flag("s1")}]})
         rc, calls, sent = self.run_up(self.cfg_path, pp)
         self.assertEqual(rc, 2)
-        self.assertFalse(PT.read_expect(self.expect, self.cfg), "nothing is registered for a plan nobody owns")
+        rows = PT.read_expect(self.expect, self.cfg)
+        self.assertEqual([(r["host"], r["chain"]) for r in rows], [("gpu-a", "noowner")],
+                         "a refused plan is registered once, so the board shows the attempt")
+        self.assertTrue(rows[0]["note"].startswith("起链被拒"), rows[0])
+        self.assertIn("owner", rows[0]["note"])
         self.assertEqual(calls, [], "nothing is copied to the machine")
 
     def test_failed_start_keeps_the_expect_row(self):

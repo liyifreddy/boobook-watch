@@ -15,7 +15,8 @@ that added card intake and the noise floor.
 - **Plans need an owner.** `boobook-up` refuses a plan without `owner`.
 - **Start preflight.** Every step needs `name`, `cmd` and an absolute `done` path (`~/` is expanded on the
   machine); on the machine the done flag's directory must be writable. Refused plans still get an expect row
-  ("start refused: <reason>"), corrected in place when the chain later starts.
+  ("start refused: <reason>"), corrected in place when the chain later starts. This includes intake plans and
+  plans the card refuses at intake admission.
 - **Restart keeps the previous end.** `ALL_DONE` / `CHAIN_FAIL` / `STOPPED` are renamed `*.keep_<stamp>`;
   `status.json` carries `last_end_state` / `last_end_at` / `last_end_marker`.
 - **First episode first.** A gated step runs its first episode alone and goes on only when the readout file

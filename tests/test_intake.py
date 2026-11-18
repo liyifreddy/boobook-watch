@@ -1,6 +1,7 @@
 """Card intake check (design: deliverable section 14 ①, acceptance rows 1 and 2).
 Zero GPUs: fake nvidia readout with uuid / driver, a fake interpreter that prints a pip freeze from a file,
 a fake producer that writes 3 rounds x 5 starts and logs every episode it runs, a fake readout."""
+import io
 import json
 import os
 import shutil
@@ -9,6 +10,7 @@ import sys
 import textwrap
 import time
 import unittest
+from contextlib import redirect_stderr
 
 from helpers import ROOT, chain_dir, events, make_cfg, run_watchdog, start_watchdog, status, tmpdir, wait_for, write_plan
 
@@ -333,6 +335,28 @@ class IntakeRun(Base):
         plan3 = dict(plan2, kind="intake", steps=card.intake_plan()[0]["steps"])
         self.assertIsNotNone(IN.check_intake_plan(plan3, card.cfg))     # steps of another run_id
 
+    def test_up_registers_a_refused_intake_plan(self):
+        """An edited intake plan is refused by boobook-up before anything is sent, and the board still sees it."""
+        from boobook_watch import up as U
+        card = Card(self.tmp)
+        plan, _ = card.intake_plan()
+        plan["steps"][0]["cmd"] = "echo skip; " + plan["steps"][0]["cmd"]
+        path = os.path.join(self.tmp, "edited_intake.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(plan, f)
+        exp = os.path.join(self.tmp, "expect_up.tsv")
+        cfg_path = make_cfg(self.tmp, intake=card.cfg["intake"], display_tz="Europe/Madrid",
+                            patrol={"expect_file": exp})[1]
+        sent = []
+        with redirect_stderr(io.StringIO()):
+            rc = U.main(["--config", cfg_path, "box", path], runner=lambda cmd, **kw: sent.append(cmd))
+        self.assertEqual(rc, 2)
+        self.assertEqual(sent, [], "nothing is copied or started")
+        with open(exp, encoding="utf-8") as f:
+            rows = [ln for ln in f if "\t%s\t" % plan["chain"] in ln]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("起链被拒", rows[0])
+
     def test_baseline_source_is_the_intake(self):
         card = Card(self.tmp, noise={"enabled": True})
         plan, _, out = card.run_intake()
@@ -361,7 +385,7 @@ class Admission(Base):
         self.assertEqual(rc, 2, out)
         self.assertIn("intake_refused", [e["kind"] for e in events(card.cfg, "c1")])
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "c1.done")))
-        # boobook-up: the card says no -> no expect row, no start
+        # boobook-up: the card says no -> no start, one "起链被拒" expect row
         from boobook_watch import up as U
         exp = os.path.join(self.tmp, "expect.tsv")
         cfg_path = make_cfg(self.tmp, intake=card.cfg["intake"], display_tz="Europe/Madrid",
@@ -373,7 +397,11 @@ class Admission(Base):
             rc = 2 if "boobook_watch.intake" in sent[-1] else 0
             return subprocess.CompletedProcess(cmd, rc, "⛔ c1: no intake credential\n" if rc else "", "")
         self.assertEqual(U.main(["--config", cfg_path, "box", path], runner=runner), 2)
-        self.assertFalse(os.path.exists(exp) and open(exp).read().strip())
+        with open(exp, encoding="utf-8") as f:
+            rows = [ln for ln in f if "\tc1\t" in ln]
+        self.assertEqual(len(rows), 1, "the refused attempt is registered once")
+        self.assertIn("起链被拒", rows[0])
+        self.assertIn("intake", rows[0])
         self.assertFalse(any("boobook_watch.watchdog" in s for s in sent))
 
     def test_exempt_first_episode_does_not_release_admission(self):

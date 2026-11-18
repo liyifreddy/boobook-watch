@@ -50,7 +50,8 @@ on the machine that runs the step; a relative path would be resolved from the wa
 On the machine, `start` / `run` also require the done flag's directory (its nearest existing parent) to be
 writable. A plan refused by `boobook-up` still gets one expect row with the note `起链被拒：<reason>`
 ("start refused"), so the board shows why nothing runs; when that chain later starts, the row is corrected in
-place.
+place. This holds for every refusal at `boobook-up`, including an intake plan that is not the one
+`boobook-intake` wrote and a plan the card refuses at intake admission.
 
 ### Leftover processes
 A step that daemonises or calls `setsid` leaves its process group, so stopping the group misses it. After every
@@ -110,7 +111,8 @@ nor an `exempt` reason, before anything is sent, registered or started.
 
 ## Intake (card admission)
 `boobook-intake plan HOST --out F` writes the only plan of kind `intake` for the configured protocol, with a new
-`run_id` and a fresh run dir `<watch_home>/_intake/runs/<run_id>/`; start it with `boobook-up HOST F`. The card
+`run_id` and a fresh run dir `<watch_home>/_intake/runs/<run_id>/`; start it with `boobook-up HOST F` (or, on
+the card itself, `boobook-box --config C start F`). The card
 accepts it only if it is exactly that plan (commands, starts, rounds, readout, run dir) and the run dir does not
 exist yet. Under the card lock `<watch_home>/_host.lock` it checks that no other chain is registered and running,
 then writes the credential `pending` (an earlier `pass` is gone from that moment). s1 collects, s2 reads out
