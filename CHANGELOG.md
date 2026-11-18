@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (release candidate, not published)
+## 0.1.0 (unreleased)
 
 First release, merged from the two copies that were in use: the field-tested watchdog / patrol and the copy
 that added card intake and the noise floor.

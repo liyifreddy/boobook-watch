@@ -1,5 +1,7 @@
 # boobook-watch（中文说明）
 
+[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
+
 > 状态：**0.1.0 候选版**。还没发 PyPI、没进公开仓，接口可能还会变。英文说明为准：[README.md](README.md)
 
 让没人看着的 GPU 任务链夜里接着跑，停了一定有人知道。
@@ -36,6 +38,7 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 
 ```bash
 pip install .                             # 在本目录里；Python ≥ 3.9，不装别的包
+                                          # （发到 PyPI 后：pip install boobook-watch）
 boobook init                              # 探测 GPU、盘、时区，最多问 4 个问题，
                                           # 生成 ~/boobook-deploy/：配置 + 一条两步的示例链
 boobook up local ~/boobook-deploy/plans/hello.json   # 起看门狗，同时登记「这条链应该在跑」
@@ -85,4 +88,4 @@ python3 tools/privacy_scan.py         # 发布前必须 0 条
 
 ## 许可
 
-首次公开发布前定。
+MIT，见 [LICENSE](LICENSE)。

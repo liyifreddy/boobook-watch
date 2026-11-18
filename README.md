@@ -1,5 +1,7 @@
 # boobook-watch
 
+[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
+
 > Status: **0.1.0 release candidate.** Not yet on PyPI or a public repository. Interfaces may still change.
 > 中文说明：[README.zh-CN.md](README.zh-CN.md)
 
@@ -69,6 +71,7 @@ the hosts list and the patrol output hold real machine names: put them in a dire
 
 ```bash
 pip install .                             # in this directory; Python ≥ 3.9, nothing else is installed
+                                          # (once on PyPI: pip install boobook-watch)
 boobook init                              # detects GPU, disks and time zone, asks ≤ 4 questions,
                                           # writes ~/boobook-deploy/ with a config and a two-step demo plan
 boobook up local ~/boobook-deploy/plans/hello.json   # starts the watchdog and registers the chain as expected
@@ -143,4 +146,4 @@ relay round against it.
 
 ## License
 
-To be decided before the first public release.
+MIT, see [LICENSE](LICENSE).
