@@ -449,7 +449,68 @@ def chains(homes):
     return out
 
 
+def group_ticks(ticks, pgid):
+    return sum(x["ticks"] for x in ticks.values() if x["pgrp"] == pgid)
+
+
+def stuck_cpu(chs, sample_s):
+    """For each running chain: CPU ticks its step's process group used in sample_s seconds (0 = did not move)."""
+    want = [c for c in chs if (c.get("status") or {}).get("step_pid") and c.get("step_alive")]
+    if not want or sample_s <= 0:
+        return
+    a = _cpu_ticks()
+    time.sleep(sample_s)
+    b = _cpu_ticks()
+    for c in want:
+        g = c["status"]["step_pid"]
+        c["step_cpu_delta"] = group_ticks(b, g) - group_ticks(a, g)
+        c["step_cpu_sample_s"] = sample_s
+
+
+def out_rate(chs, now=None):
+    """Plan "rate": {"glob": "/data/out/*/RC", "window_min": 60} -> c["rate"] = [files in the last window, the one before]."""
+    now = now or time.time()
+    for c in chs:
+        r = (c.get("status") or {}).get("rate")
+        if not isinstance(r, dict) or not r.get("glob"):
+            continue
+        w = float(r.get("window_min") or 60) * 60
+        n1 = n2 = 0
+        for f in glob.glob(os.path.expanduser(r["glob"]))[:20000]:
+            try:
+                age = now - os.path.getmtime(f)
+            except OSError:
+                continue
+            if age <= w:
+                n1 += 1
+            elif age <= 2 * w:
+                n2 += 1
+        c["rate"] = {"recent": n1, "before": n2, "window_min": int(w // 60)}
+
+
+def cvd_check(apps):
+    """GPU processes visible here: their CUDA_VISIBLE_DEVICES, and whether it leaves out the card they run on.
+    Only numeric lists are judged (UUIDs and MIG names are recorded, not judged)."""
+    for a in apps:
+        pid = a.get("pid")
+        if not a.get("visible") or "gpu_index" not in a:
+            continue
+        try:
+            with open("/proc/%d/environ" % pid, "rb") as f:
+                env = f.read().split(b"\0")
+        except OSError:
+            continue
+        v = next((x.split(b"=", 1)[1].decode("utf-8", "replace") for x in env if x.startswith(b"CUDA_VISIBLE_DEVICES=")), None)
+        if v is None:
+            continue
+        a["cvd"] = v
+        ids = [x.strip() for x in v.split(",") if x.strip()]
+        if ids and all(x.isdigit() for x in ids):
+            a["cvd_mismatch"] = a["gpu_index"] not in [int(x) for x in ids]
+
+
 def main(argv):
+    stuck_s, rate, cvd = 0.0, False, False
     sample, backend, own, homes, disk_paths, disk_min = 1.0, "auto", [], [], ["/"], {}
     it = iter(argv)
     for a in it:
@@ -457,6 +518,12 @@ def main(argv):
             sample = float(next(it))
         elif a == "--gpu-backend":
             backend = next(it)
+        elif a == "--stuck-cpu":       # optional (patrol.stale_needs_cpu): CPU delta of each running step
+            stuck_s = float(next(it))
+        elif a == "--rate":            # optional (patrol.rate): output files per window
+            rate = True
+        elif a == "--cvd":             # optional (patrol.cvd_check): CUDA_VISIBLE_DEVICES vs actual card
+            cvd = True
         elif a == "--own-users":
             own = [x for x in next(it).split(",") if x]
         elif a == "--disk":            # PATH or PATH=MIN_MB (below MIN_MB: also list the biggest directories)
@@ -477,6 +544,12 @@ def main(argv):
         if v.get("free_mb") is not None and v["free_mb"] < lim:
             v["largest"] = largest_dirs(d, budget_s=5.0)
     out["chains"] = chains(homes)
+    if stuck_s:
+        stuck_cpu(out["chains"], stuck_s)
+    if rate:
+        out_rate(out["chains"])
+    if cvd:
+        cvd_check(out.get("gpu_apps") or [])
     out["probe_version"] = 2
     print(json.dumps(out, ensure_ascii=False))
     return 0

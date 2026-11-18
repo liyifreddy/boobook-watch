@@ -144,3 +144,16 @@ unknown`), `interval` records (`slow` or `other_proc`, open = `t_end` null, the 
 records (the watchdog was not looking). `noise.marks(sidecar, episode_ids)` is the reader: marked / clean /
 unmatched / unknown timing, a missing sidecar is never "clean". status.json carries `noise: {open, baseline, obs}`;
 the board shows open intervals as ⚠️ "may be disturbed" with the baseline quality (verified / limited / pending).
+
+## Deadlines (optional; absent = off)
+```json
+{"no_new_after": "21:00", "hard_stop_at": "21:30", "rate": {"glob": "/data/out/*/RC", "window_min": 60}}
+```
+Read like `plan_end` (display_tz, resolved once at the first registration; a restart keeps the stored absolute
+time). `no_new_after`: from then on no new step starts (first try, crash re-run, fallback); the running step goes
+on. The watchdog writes `STOP_NEW` in the chain directory on time, and steps get its path as `BOOBOOK_STOP_NEW`,
+so a step that runs many episodes can check it before each one and stop starting new ones. The chain then ends
+`STOPPED` (or `ALL_DONE` if every step had already finished). `hard_stop_at`: the watchdog writes `STOP`, stops
+the step (SIGTERM, SIGKILL after `kill_grace_s`) and every process carrying the chain's tag, and writes `STOPPED`
+once none is left. Both are shown in `status.json` under `deadlines`. `rate` is only read by the patrol
+(`patrol.rate`).

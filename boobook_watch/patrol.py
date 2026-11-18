@@ -18,6 +18,7 @@ It never changes anything on a machine and pushes nothing.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import subprocess
@@ -136,6 +137,12 @@ def probe_cmd(cfg, host, homes, mode):
         args += ["--disk", "%s=%d" % (d, int(lim))]
     if cfg.get("own_users"):
         args += ["--own-users", ",".join(cfg["own_users"])]
+    if pc.get("stale_needs_cpu"):
+        args += ["--stuck-cpu", str(pc.get("stale_cpu_sample_s") or 20)]
+    if pc.get("rate"):
+        args += ["--rate"]
+    if pc.get("cvd_check"):
+        args += ["--cvd"]
     return ssh + [host] + args + list(homes)
 
 
@@ -232,7 +239,19 @@ def judge_host(host, data, err, expects, cfg, kind=None):
             if st == "running" and la == "missing":
                 stop.append(T("p_log_missing", tag=tag, step=s.get("step"), log=s.get("step_log")))
             elif st == "running" and isinstance(la, int) and la > pc["log_stale_s"]:
-                stop.append(T("p_log_stale", tag=tag, step=s.get("step"), age=dur(cfg, la), log=s.get("step_log")))
+                cd = c.get("step_cpu_delta") if pc.get("stale_needs_cpu") else None
+                if cd is None:
+                    stop.append(T("p_log_stale", tag=tag, step=s.get("step"), age=dur(cfg, la), log=s.get("step_log")))
+                elif cd > 0:
+                    para.append(T("p_log_quiet_cpu", tag=tag, step=s.get("step"), age=dur(cfg, la)))
+                else:
+                    stop.append(T("p_log_stuck_cpu", tag=tag, step=s.get("step"), age=dur(cfg, la),
+                                  s=c.get("step_cpu_sample_s"), log=s.get("step_log")))
+            rt = c.get("rate") if pc.get("rate") else None
+            if rt:
+                para.append(T("p_rate_line", chain=name, w=rt["window_min"], n1=rt["recent"], n2=rt["before"]))
+                if rt["before"] >= 4 and rt["recent"] * 2 < rt["before"]:
+                    warn.append(T("p_rate_drop", tag=tag, w=rt["window_min"], n1=rt["recent"], n2=rt["before"]))
             if s.get("eta_epoch") and s.get("plan_end_epoch") and s["eta_epoch"] - s["plan_end_epoch"] > pc["eta_late_s"]:
                 warn.append(T("p_eta_late", tag=tag, eta=hm(s["eta_epoch"]), plan=hm(s["plan_end_epoch"]),
                               late=dur(cfg, s["eta_epoch"] - s["plan_end_epoch"]), owner=s.get("owner") or T("owner_default")))
@@ -339,6 +358,11 @@ def judge_host(host, data, err, expects, cfg, kind=None):
         if a.get("ours_by_user") and not a.get("chain"):
             stop.append(T("p_ours_no_watch", host=host, cmd=(a.get("cmd") or "?")[:80], user=a.get("user"),
                           mem=round((a.get("mem_mb") or 0) / 1024, 1)))
+    if pc.get("cvd_check"):
+        for a in data.get("gpu_apps") or []:
+            if a.get("cvd_mismatch"):
+                warn.append(T("p_cvd_mismatch", host=host, pid=a.get("pid"), gpu=a.get("gpu_index"), cvd=a.get("cvd"),
+                              cmd=(a.get("cmd") or "?")[:60]))
     if data.get("procs") is not None:
         pr = data["procs"]
         top_others = [r for r in pr.get("top", []) if not r.get("ours")][:3]
@@ -509,7 +533,18 @@ def main(argv=None):
     ap.add_argument("--out-dir")
     a = ap.parse_args(argv)
     cfg = C.load(a.config)
-    return run_round(cfg, a.hosts.split(",") if a.hosts else None, a.home, "stdin", out_dir=a.out_dir)
+    if not cfg["patrol"].get("flock"):
+        return run_round(cfg, a.hosts.split(",") if a.hosts else None, a.home, "stdin", out_dir=a.out_dir)
+    out_dir = a.out_dir or cfg["patrol"]["out_dir"]
+    os.makedirs(out_dir, exist_ok=True)
+    lock = os.path.join(out_dir, "patrol.lock")
+    with open(lock, "w") as lf:
+        try:
+            fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(t(cfg, "p_flock_busy", lock=lock))
+            return 0
+        return run_round(cfg, a.hosts.split(",") if a.hosts else None, a.home, "stdin", out_dir=a.out_dir)
 
 
 if __name__ == "__main__":

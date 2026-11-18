@@ -42,6 +42,7 @@ cat patrol_out/board.md
 ```
 配置见 `docs/config.md`，计划格式见 `docs/plan-schema.md`；消息可选中文（`lang: "zh"`）。
 底噪和空卡表见 `docs/noise.md`。
+可选、默认关：截止守护、按标记释放、链外任务续一次、巡查附加检查（`docs/config.md`「Optional: deadlines, release, outside jobs, patrol checks」一节）。
 
 ## 在本机试一试
 

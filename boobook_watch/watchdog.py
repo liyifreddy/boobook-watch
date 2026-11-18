@@ -158,6 +158,13 @@ class Watchdog:
         self.plan_end_epoch = self.stored_plan_end()
         if self.plan_end_epoch is None:
             self.plan_end_epoch = C.parse_time(p.get("plan_end"), self.cfg, self.started)
+        # deadlines (optional; absent = off): no_new_after = start nothing new, hard_stop_at = stop this chain's processes.
+        # Resolved once like plan_end; a restart reuses the stored absolute value.
+        self.deadline = {}
+        for k in ("no_new_after", "hard_stop_at"):
+            if p.get(k):
+                self.deadline[k] = self.stored_epoch(k) or C.parse_time(p.get(k), self.cfg, self.started)
+        self.deadline_hit = set()    # which deadlines have passed (and been announced)
         # first-episode readout gate: no later step starts until the first episode's readout is complete
         self.fe, self.fe_refusal = FE.rule(p, self.cfg)
         if self.fe is None:
@@ -189,6 +196,35 @@ class Watchdog:
         if old.get("chain") == self.chain and old.get("plan_end") == self.plan.get("plan_end") and old.get("plan_end_epoch"):
             return old["plan_end_epoch"]
         return None
+
+    def stored_epoch(self, key):
+        """<key>_epoch from this chain's existing status.json, if it belongs to the same chain and the same plan value."""
+        try:
+            with open(self.status_path, encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            return None
+        d = old.get("deadlines") or {}
+        if old.get("chain") == self.chain and (d.get(key) or {}).get("plan") == self.plan.get(key):
+            return (d.get(key) or {}).get("epoch")
+        return None
+
+    def deadline_due(self, key):
+        """True once the deadline `key` has passed. The first time: write its flag and say so."""
+        ep = self.deadline.get(key)
+        if ep is None or time.time() < ep:
+            return False
+        if key not in self.deadline_hit:
+            self.deadline_hit.add(key)
+            if key == "no_new_after":
+                self.put(os.path.join(self.home, "STOP_NEW"), "no_new_after %s\n" % self.iso(ep))
+                self.alert("ℹ️", "no_new_after", self.T("no_new_what", at=self.iso(ep)), self.T("no_new_did"),
+                           self.T("nothing"), self.status_path, step="-")
+            else:
+                self.put(os.path.join(self.home, "STOP"), "hard_stop_at %s\n" % self.iso(ep))
+                self.alert("⚠️", "hard_stop_at", self.T("hard_stop_what", at=self.iso(ep)), self.T("hard_stop_did"),
+                           self.T("nothing"), self.status_path, step="-")
+        return True
 
     def T(self, key, **kw):
         return t(self.cfg, key, **kw)
@@ -254,6 +290,8 @@ class Watchdog:
 
     def stopping(self):
         """STOP file written, or SIGTERM received (kept in memory too: the STOP file may not be writable)."""
+        if self.deadline and self.deadline_due("hard_stop_at"):
+            return True
         return self.sigterm or os.path.exists(os.path.join(self.home, "STOP"))
 
     def on_sigterm(self, *_):
@@ -325,6 +363,11 @@ class Watchdog:
             "intake": self.intake_status, "noise": self.noise.status() if self.noise else None,
             "alert_counts": {"%s|%s" % k: v[2] for k, v in self.alert_seen.items()},
         }
+        if self.deadline:
+            st["deadlines"] = {k: {"plan": self.plan.get(k), "epoch": int(v) if v else None, "at": self.iso(v),
+                                   "passed": k in self.deadline_hit} for k, v in self.deadline.items()}
+        if self.plan.get("rate"):
+            st["rate"] = self.plan["rate"]   # what the patrol counts for the output-rate line (patrol.rate)
         if self.cfg["watchdog"].get("legacy_state_words"):   # readers written for v1 compare these exact words
             zh = dict(self.cfg, lang="zh", messages={})
             fb = self.fallback_names()
@@ -498,6 +541,8 @@ class Watchdog:
             return False               # an earlier attempt left processes we could not kill: start nothing new
         if not self.admitted(name):
             return False
+        if self.deadline and self.deadline_due("no_new_after"):
+            return False               # past no_new_after: the step that is running finished; nothing new starts
         t_busy = t_unk = None
         unk_alerted = False
         while True:
@@ -572,6 +617,8 @@ class Watchdog:
             lf.flush()
             env = dict(os.environ, BOOBOOK_CHAIN=self.chain, BOOBOOK_STEP=st["name"],
                        WATCH_CHAIN=self.chain, WATCH_STEP=st["name"])   # WATCH_* kept for steps written for v1
+            if self.deadline.get("no_new_after"):     # a step that runs many episodes checks this file before each one
+                env["BOOBOOK_STOP_NEW"] = os.path.join(self.home, "STOP_NEW")
             p = subprocess.Popen(["bash", "-c", cmd], stdout=lf, stderr=subprocess.STDOUT, cwd=st.get("cwd") or None,
                                  env=env, start_new_session=True)
         pidf = os.path.join(self.home, "pids", "%s.pid" % st["name"])
@@ -688,6 +735,8 @@ class Watchdog:
             if self.fe_waiting(st) and self.fe_tick(c) == "bad":
                 self.kill_cur()
                 return None, "first_episode_bad"
+            if self.deadline:
+                self.deadline_due("no_new_after")     # writes STOP_NEW on time even while a long step runs
             self.probe()
             self.noise_tick(c, st)
             age = self.log_age()
@@ -1013,12 +1062,13 @@ class Watchdog:
                 ended = {"state": prev["state_code"], "at": prev.get("heartbeat"), "marker": None}
         except (OSError, ValueError):
             pass
-        words = {"STOP": "stopped", "STOPPED": "stopped", "ALL_DONE": "done", "CHAIN_FAIL": "done_with_failures"}
+        words = {"STOP": "stopped", "STOP_NEW": "stopped", "STOPPED": "stopped", "ALL_DONE": "done",
+                 "CHAIN_FAIL": "done_with_failures"}
         for fl, word in words.items():
             fp = os.path.join(self.home, fl)
             if not os.path.exists(fp):
                 continue
-            if fl == "STOP":
+            if fl in ("STOP", "STOP_NEW"):
                 os.replace(fp, fp + ".old_" + stamp)
                 if ended is None:
                     ended = {"state": "stopped", "at": None, "marker": None}
@@ -1109,7 +1159,8 @@ class Watchdog:
             self.cur = None
             self.probe()
             self.sweep(None, self.T("residue_at_end"))     # anything of ours still computing belongs to no step now
-            if self.stopping():
+            cut = "no_new_after" in self.deadline_hit and any(self.results.get(x["name"]) in (None, "stopped") for x in self.steps)
+            if self.stopping() or cut:
                 outcome = "stopped"
                 self.state = "stopped"
                 self.put(os.path.join(self.home, "STOPPED"), self.iso(time.time()) + "\n")

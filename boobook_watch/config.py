@@ -83,7 +83,18 @@ DEFAULTS = {
         "one_chain_per_host": True,         # more than one running chain on a machine -> ⚠️ contention, owners named
         "ended_grace_min": 60,              # a chain ended this long ago with unacknowledged alerts -> one ⚠️ "ack / deregister", not ⛔
         "heartbeat_push": None,             # e.g. ["scp", "-q", "{file}", "relay:boobook/local_patrol.json"]: tell the relay we ran
+        # optional checks, all off by default (docs/config.md "Patrol: optional checks")
+        "stale_needs_cpu": False,           # a quiet log counts as stuck only if the step's CPU time did not move either
+        "stale_cpu_sample_s": 20,           #   CPU sampling window on the machine for that check
+        "rate": False,                      # per chain: output files counted in the last two windows (plan "rate")
+        "cvd_check": False,                 # GPU processes whose CUDA_VISIBLE_DEVICES does not include the card they are on
+        "flock": False,                     # a round that finds the previous one still running skips instead of overlapping
     },
+    # marker-driven release (release.py, docs/release.md): off by default; only ever "stop", never "destroy"
+    "release": {"enabled": False, "markers": [], "cmd": None, "verify_cmd": None, "interval_s": 600,
+                "log": "~/boobook/release.log"},
+    # outside long job, resumed once (external.py, docs/external.md): off by default
+    "external": {"enabled": False, "tick_s": 60, "retries": 1, "state_dir": "~/boobook/external"},
     "relay": {
         "ssh_config": None,                 # path to an ssh_config the user maintains; the tool never writes one
         "python": "/usr/bin/python3",

@@ -65,3 +65,18 @@ actions you whitelisted. Off = the patrol is unchanged. Details: `docs/steward.m
 | `steward.out_dir` | `null` | default `<patrol.out_dir>/steward/` (journal, `actions.jsonl`, `rounds/`, `round.lock`) |
 | `steward.detach` | `true` | the patrol starts the steward in the background and does not wait |
 
+## Optional: deadlines, release, outside jobs, patrol checks (all off by default)
+
+| key | default | meaning |
+|---|---|---|
+| plan `no_new_after` / `hard_stop_at` | absent | deadlines per chain; absent = off. See `docs/plan-schema.md`, "Deadlines" |
+| `release.enabled` | `false` | `boobook-release`: on a machine, stop it when a marker says everything is saved. See `docs/release.md` |
+| `release.markers` / `cmd` / `verify_cmd` / `interval_s` / `log` | `[]` / `null` / `null` / 600 / `~/boobook/release.log` | marker files; the provider's **stop** command (destroy is refused); an identity check that must exit 0 first |
+| `external.enabled` | `false` | `boobook-external`: watch one long job started outside a chain, resume it once. See `docs/external.md` |
+| `external.tick_s` / `retries` / `state_dir` | 60 / 1 / `~/boobook/external` | look interval; resumes allowed; where its events and status go |
+| `patrol.stale_needs_cpu` / `stale_cpu_sample_s` | `false` / 20 | a quiet log counts as stuck only if the step's process group also used no CPU in that many seconds (reported, never killed) |
+| `patrol.rate` | `false` | one line per chain: output files (plan `rate.glob`) in the last window and the one before; ⚠️ when it fell by more than half (from at least 4) |
+| `patrol.cvd_check` | `false` | ⚠️ for a GPU process whose numeric `CUDA_VISIBLE_DEVICES` leaves out the card it runs on (compares nvidia-smi indices: set `CUDA_DEVICE_ORDER=PCI_BUS_ID` in your jobs on mixed-card machines) |
+| `patrol.flock` | `false` | a round that finds the previous one still running (lock `out_dir/patrol.lock`) skips instead of overlapping |
+
+The three patrol checks need the probe sent by the patrol (`stdin` mode); the relay's fixed probe command does not pass them.
