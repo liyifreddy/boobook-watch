@@ -41,6 +41,19 @@ PATTERNS = [
 ]
 
 
+# The maintainer's public account name (hash only): allowed in the publishing files below and nowhere else.
+PUBLIC_HANDLES = {"4462d8ef777ae3b8ac4f0ab0"}
+PUBLIC_FILES = {"LICENSE", "pyproject.toml", "RELEASING.md"}   # whole file
+PUBLIC_LINK_FILES = re.compile(r"^README[^/]*\.md$")           # only lines with a github.com link
+
+
+def public_allow(rel, line, public):
+    """Hashes of denylisted words this line of the file at repo-relative path rel may contain."""
+    if rel in PUBLIC_FILES or (PUBLIC_LINK_FILES.match(rel) and "github.com/" in line):
+        return public
+    return frozenset()
+
+
 def h(term):
     return hashlib.sha256((SALT + term).encode("utf-8")).hexdigest()[:24]
 
@@ -85,21 +98,23 @@ def ip_ok(s):
     return s.startswith(DOC_NETS)
 
 
-def scan_text(text, deny):
+def scan_text(text, deny, rel=None, public=frozenset()):
     out = []
     for no, line in enumerate(text.splitlines(), 1):
+        allow = public_allow(rel, line, public) if rel is not None else frozenset()
         for kind, rx in PATTERNS:
             for m in rx.finditer(line):
                 if kind == "ipv4" and ip_ok(m.group(0)):
                     continue
                 out.append((no, kind))
-        if deny and any(h(g) in deny for g in line_grams(line)):
+        if deny and any(h(g) in deny and h(g) not in allow for g in line_grams(line)):
             out.append((no, "denylisted_word"))
     return out
 
 
-def scan_tree(root, deny=None):
+def scan_tree(root, deny=None, public=None):
     deny = load_denylist() if deny is None else deny
+    public = PUBLIC_HANDLES if public is None else public
     found = []
     for d, dirs, files in os.walk(root):
         dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
@@ -116,8 +131,9 @@ def scan_tree(root, deny=None):
                 continue
             if b"\0" in raw[:4096]:
                 continue
-            for no, kind in scan_text(raw.decode("utf-8", "replace"), deny):
-                found.append((os.path.relpath(p, root), no, kind))
+            rel = os.path.relpath(p, root)
+            for no, kind in scan_text(raw.decode("utf-8", "replace"), deny, rel, public):
+                found.append((rel, no, kind))
         for fn in dirs + files:   # names count too
             for no, kind in scan_text(fn, deny):
                 found.append((os.path.relpath(os.path.join(d, fn), root), 0, kind + "_in_name"))

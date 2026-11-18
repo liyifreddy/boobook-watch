@@ -67,6 +67,32 @@ class Scanner(unittest.TestCase):
     def test_documentation_addresses_are_fine(self):
         self.assertEqual(S.scan_text("connect to 192.0.2.10 or 127.0.0.1; version 1.2.3.400", set()), [])
 
+    def test_public_handle_only_in_publishing_files(self):
+        deny = {S.h("zorblax"), S.h("home")}
+        public = {S.h("zorblax")}
+        files = {
+            "LICENSE": "Copyright (c) 2026 zorblax\n",
+            "pyproject.toml": 'authors = [{ name = "zorblax" }]\n',
+            "RELEASING.md": "Owner: zorblax\n",
+            "README.md": "[badge](https://github.com/zorblax/x)\nask zorblax\n",
+            "README.zh-CN.md": "[badge](https://github.com/zorblax/x)\n",
+            "docs/config.md": "https://github.com/zorblax/x\n",
+            "boobook_watch/x.py": "OWNER = 'zorblax'\n",
+            "RELEASING2.md": "Owner: zorblax\n",
+        }
+        for rel, text in files.items():
+            p = os.path.join(self.tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(os.path.join(self.tmp, "LICENSE"), "a", encoding="utf-8") as f:
+            f.write("see /home/zorblax\n")     # other denylisted words stay red even in an allowed file
+        found = sorted((r, n) for r, n, k in S.scan_tree(self.tmp, deny, public))
+        self.assertEqual(found, [("LICENSE", 2), ("README.md", 2), ("RELEASING2.md", 1),
+                                 ("boobook_watch/x.py", 1), ("docs/config.md", 1)])
+        # without the allowance every file is red
+        self.assertEqual(len({r for r, _, _ in S.scan_tree(self.tmp, deny, set())}), len(files))
+
     def test_repo_is_clean(self):
         found = S.scan_tree(ROOT)
         self.assertEqual(found, [], "private data in the repo:\n" + "\n".join("%s:%d: %s" % x for x in found))
