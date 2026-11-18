@@ -1,18 +1,22 @@
-# boobook-watch（中文说明）
+# 🦉 boobook-watch（中文说明）
 
-![一只澳洲 boobook 猫头鹰夜里守着一排 GPU 机柜，机器人把任务箱一台接一台传下去](docs/img/boobook-banner.jpg)
+<p align="center">
+  <img src="docs/img/boobook-banner.jpg" width="100%"
+       alt="一只澳洲 boobook 猫头鹰夜里守着一排 GPU 机柜，机器人把任务箱一台接一台传下去">
+</p>
+
+**让没人看着的 GPU 任务链夜里接着跑，停了一定有人知道。**
+
+🌐 [English](README.md) · **中文** · [Deutsch](README.de.md)
 
 [![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
 
 > 状态：**0.1.0 候选版**。还没发 PyPI、没进公开仓，接口可能还会变。英文说明为准。
-> [English](README.md) · 中文 · [Deutsch](README.de.md)
-
-让没人看着的 GPU 任务链夜里接着跑，停了一定有人知道。
 
 给租 GPU 机器、夜里跑多步任务（造数据 → 训练 → 评测）的小团队用。唯一目标：**机器不能空着计费而没人知道。**
 GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip install`），默认不往外推任何消息，不依赖任何在线服务。
 
-## 它能做什么
+## ✨ 它能做什么
 
 ![左：没有猫头鹰，机器人睡着、摔倒没人管、角落里的机器空着计费；右：猫头鹰守着，摔倒的爬起来，任务箱接着传，空机柜关了灯](docs/img/boobook-before-after.jpg)
 
@@ -36,12 +40,12 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 
 详细版（英文）：[docs/features-detail.md](docs/features-detail.md)。
 
-## 部署目录和代码目录分开
+## 🧭 部署目录和代码目录分开
 
 你的 `boobook.json`、expect 表（应该在跑什么）、机器清单、巡查输出里都是真机器名：放在你自己的目录里，用
 `--config` 指过去。`examples/` 里是同样的文件、用的是编的名字；`tests/test_privacy_scan.py` 会扫整个仓，必须一直是绿的。
 
-## 5 分钟上手（一台 Linux GPU 机器，不用 ssh）
+## 🚀 5 分钟上手（一台 Linux GPU 机器，不用 ssh）
 
 ```bash
 pip install .                             # 在本目录里；Python ≥ 3.9，不装别的包
@@ -65,17 +69,17 @@ cat ~/boobook-deploy/patrol_out/board.md  # 跑着时能看到这条链，大约
 底噪和空卡表见 `docs/noise.md`。
 可选、默认关：截止守护、按标记释放、链外任务续一次、巡查附加检查（`docs/config.md`「Optional: deadlines, release, outside jobs, patrol checks」一节）。
 
-## 在本机试各种出错
+## 🧪 在本机试各种出错
 
 留残进程、空转自停、退路：`docs/try-local.md`（英文）。
 
-## 怎么用它
+## 🛠️ 怎么用它
 
 一条链怎么挂、怎么接力、谁盯谁：`docs/how-it-works.md`；运行手册：`docs/operating.md`；判链结束 `boobook-done` 和可选的 agent 值守：`docs/steward.md`（中文值守准则例子 `examples/steward_guide.zh.md`）。
 
 长跑里学到的五条做法，和机器上解决不了的那条边界：`docs/operating.md`（英文）。
 
-## 测试
+## ✅ 测试
 
 ```bash
 python3 -m unittest discover -s tests -t tests
@@ -86,13 +90,13 @@ python3 tools/privacy_scan.py         # 发布前必须 0 条
 `nvidia-smi`、真 ssh / scp、容器 PID 命名空间、平台停机）和跨网络的跳板巡查。正式用在一批机器上之前，先在一台
 租来的机器上跑完一整条链、再让跳板巡查巡一轮。
 
-## 限制
+## ⚠️ 限制
 
 - 看门狗只支持 Linux；巡查可在任何带 ssh 的 POSIX 系统上跑。
 - GPU 读数：NVIDIA（`nvidia-smi`）或不读。
 - 不给关机命令（`on_chain_end`）就不会关机。
 - 体检和算力底噪两个模块是这一版新加的，还没有独立代码审。
 
-## 许可
+## 📄 许可
 
 MIT，见 [LICENSE](LICENSE)。

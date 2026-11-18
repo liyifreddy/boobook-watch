@@ -1,13 +1,17 @@
-# boobook-watch
+# 🦉 boobook-watch
 
-![A small Australian boobook owl watches over a row of GPU cabinets at night while robots pass job crates from one cabinet to the next](docs/img/boobook-banner.jpg)
+<p align="center">
+  <img src="docs/img/boobook-banner.jpg" width="100%"
+       alt="A small Australian boobook owl watches over a row of GPU cabinets at night while robots pass job crates from one cabinet to the next">
+</p>
+
+**Keep unattended GPU job chains moving overnight, and make sure someone knows when they stop.**
+
+🌐 **English** · [中文](README.zh-CN.md) · [Deutsch](README.de.md)
 
 [![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
 
 > Status: **0.1.0 release candidate.** Not yet on PyPI or a public repository. Interfaces may still change.
-> English · [中文](README.zh-CN.md) · [Deutsch](README.de.md)
-
-Keep unattended GPU job chains moving overnight, and make sure someone knows when they stop.
 
 boobook-watch is for small teams that rent GPU machines and run multi-step jobs (generate → train →
 evaluate) while nobody is watching. Its one goal: **a machine must never sit idle and billed without anyone
@@ -18,7 +22,7 @@ It grew out of a multi-week project in which dozens of rented GPU machines ran e
 data-generation chains around the clock; the rules below about leftover processes, restarts, refused plans and
 "how to operate it" are what that run taught.
 
-## What it does
+## ✨ What it does
 
 ![Left, without the owl: a robot asleep, a fallen robot nobody helps, an idle machine still billing in the corner. Right, with the owl: the fallen robot is back up, crates move along the row, the idle cabinet is switched off](docs/img/boobook-before-after.jpg)
 
@@ -42,7 +46,7 @@ data-generation chains around the clock; the rules below about leftover processe
 
 Longer version: [docs/features-detail.md](docs/features-detail.md).
 
-## Deployment shapes
+## 🧭 Deployment shapes
 
 | Shape | Entry point | Where it runs |
 |---|---|---|
@@ -61,7 +65,7 @@ the hosts list and the patrol output hold real machine names: put them in a dire
 `--config` at it. `examples/` holds the same files with made-up names; the privacy test
 (`tests/test_privacy_scan.py`) scans this tree and must stay green.
 
-## Five-minute start (one Linux GPU machine, no ssh)
+## 🚀 Five-minute start (one Linux GPU machine, no ssh)
 
 ```bash
 pip install .                             # in this directory; Python ≥ 3.9, nothing else is installed
@@ -85,11 +89,11 @@ addresses, ports or keys) to `~/boobook-deploy/hosts.tsv` and use `boobook up <a
 **Your computer sleeps at night:** see `docs/relay.md` (advanced).
 Every command is `boobook <command>`; the older `boobook-<command>` names still work.
 
-## Try the failure cases on one computer
+## 🧪 Try the failure cases on one computer
 
 A leftover process, an idle step, a fallback: `docs/try-local.md`.
 
-## Configuration
+## ⚙️ Configuration
 
 One JSON file (`docs/config.md`); plan format in `docs/plan-schema.md`. Messages in English or Chinese (`lang`).
 Noise floor and free-card table: `docs/noise.md`.
@@ -100,19 +104,19 @@ and reads times in it: `boobook-up` copies it to the machine, times without an o
 read in it and stored once as an absolute time, files store epoch seconds or ISO 8601 with offset, and a machine
 whose clock runs in another zone says so once in its events.
 
-## Alerts
+## 🔔 Alerts
 
 Default: files only (`events.log`, `status.json`, the board). Optional sinks, all off by default and fed only
 after de-duplication: file, e-mail, wandb, webhook (`docs/notify/`). Why we default to not pushing:
 `docs/design.md`, "Alerts".
 
-## Operating it
+## 🛠️ Operating it
 
 How a chain is hung, handed over and watched: `docs/how-it-works.md`. Operating rules: `docs/operating.md`. `boobook-done` and the optional agent steward: `docs/operating.md`, `docs/steward.md`.
 
 Five habits the long run taught, and the one boundary no tool on the machine can fix: `docs/operating.md`.
 
-## Tests
+## ✅ Tests
 
 ```bash
 python3 -m unittest discover -s tests -t tests
@@ -129,7 +133,7 @@ preflight and the restart rules have been checked on fake `/proc` trees and one 
 rented machine; before you trust the release on a fleet, run one full chain on one rented machine and one
 relay round against it.
 
-## Limits
+## ⚠️ Limits
 
 - Watchdog: Linux only (`fcntl`, `/proc`, `setsid`). Patrol: any POSIX system with ssh.
 - GPU readout: NVIDIA (`nvidia-smi`) or none; other vendors need a backend.
@@ -138,6 +142,6 @@ relay round against it.
 - It cannot shut a machine down unless you give it a command (`on_chain_end`).
 - The intake and noise-floor modules are new in this release and have not had an independent code review yet.
 
-## License
+## 📄 License
 
 MIT, see [LICENSE](LICENSE).

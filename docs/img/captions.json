@@ -102,8 +102,8 @@
       "rescue": "Absturz, Neustart, aufräumen, Ausweichplan",
       "patrol": "Eine Tafel für alle Maschinen",
       "intake": "Neue Maschinen zuerst prüfen",
-      "contention": "Sehen, wer sonst auf der Karte ist",
-      "shutdown": "Pünktlich stoppen, erst mit Flagge abschalten"
+      "contention": "Sehen, wer sonst die GPU nutzt",
+      "shutdown": "Pünktlich stoppen, per Flagge abschalten"
     },
     "banner_alt": "Ein kleiner australischer Boobook-Kauz wacht nachts über eine Reihe GPU-Schränke, Roboter reichen Kisten von Schrank zu Schrank weiter",
     "before_after_alt": "Links ohne Kauz: ein Roboter schläft, ein gestürzter liegt allein, eine leere Maschine kostet in der Ecke weiter Geld. Rechts mit Kauz: der Gestürzte steht wieder, die Kisten wandern weiter, der leere Schrank ist aus"

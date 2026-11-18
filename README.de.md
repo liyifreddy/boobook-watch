@@ -1,11 +1,16 @@
-# boobook-watch
+# 🦉 boobook-watch
 
-![Ein kleiner australischer Boobook-Kauz wacht nachts über eine Reihe GPU-Schränke, Roboter reichen Kisten von Schrank zu Schrank weiter](docs/img/boobook-banner.jpg)
+<p align="center">
+  <img src="docs/img/boobook-banner.jpg" width="100%"
+       alt="Ein kleiner australischer Boobook-Kauz wacht nachts über eine Reihe GPU-Schränke, Roboter reichen Kisten von Schrank zu Schrank weiter">
+</p>
+
+**Unbeaufsichtigte GPU-Jobketten laufen über Nacht weiter – und wenn sie stehen bleiben, weiß es jemand.**
+
+🌐 [English](README.md) · [中文](README.zh-CN.md) · **Deutsch**
 
 > Status: **0.1.0 Release Candidate.** Noch nicht auf PyPI und in keinem öffentlichen Repository. Schnittstellen können sich noch ändern.
-> [English](README.md) · [中文](README.zh-CN.md) · Deutsch — maßgeblich ist die englische Fassung. (Übersetzung: Entwurf, noch nicht geprüft.)
-
-Unbeaufsichtigte GPU-Jobketten laufen über Nacht weiter – und wenn sie stehen bleiben, weiß es jemand.
+> Maßgeblich ist die englische Fassung. (Übersetzung: Entwurf, noch nicht geprüft.)
 
 boobook-watch ist für kleine Teams, die GPU-Maschinen mieten und mehrstufige Jobs (Daten erzeugen → trainieren →
 evaluieren) laufen lassen, während niemand zuschaut. Ein einziges Ziel: **Eine Maschine darf nie unbemerkt leer
@@ -17,7 +22,7 @@ Entstanden ist es in einem mehrwöchigen Projekt, in dem Dutzende gemietete GPU-
 Evaluations- und Datenketten fuhren; die Regeln zu übrig gebliebenen Prozessen, Neustarts, abgelehnten Plänen und
 zum Betrieb stammen aus diesem Lauf.
 
-## Was es kann
+## ✨ Was es kann
 
 ![Links ohne Kauz: ein Roboter schläft, ein gestürzter liegt allein, eine leere Maschine kostet in der Ecke weiter Geld. Rechts mit Kauz: der Gestürzte steht wieder, die Kisten wandern weiter, der leere Schrank ist aus](docs/img/boobook-before-after.jpg)
 
@@ -34,14 +39,14 @@ zum Betrieb stammen aus diesem Lauf.
 **Optional** (je ein Schalter, standardmäßig aus):
 
 - **Kartencheck** – Neue Maschinen zuerst prüfen. [plan-schema.md](docs/plan-schema.md#intake-card-admission)
-- **Fremde auf der Karte** – Sehen, wer sonst auf der Karte ist. [noise.md](docs/noise.md) · [snapshot.md](docs/snapshot.md)
-- **Feierabend** – Pünktlich stoppen, erst mit Flagge abschalten. [release.md](docs/release.md) · [config.md](docs/config.md#optional-deadlines-release-outside-jobs-patrol-checks-all-off-by-default)
+- **Fremde auf der Karte** – Sehen, wer sonst die GPU nutzt. [noise.md](docs/noise.md) · [snapshot.md](docs/snapshot.md)
+- **Feierabend** – Pünktlich stoppen, per Flagge abschalten. [release.md](docs/release.md) · [config.md](docs/config.md#optional-deadlines-release-outside-jobs-patrol-checks-all-off-by-default)
 
 <!-- features:end -->
 
 Ausführlich (englisch): [docs/features-detail.md](docs/features-detail.md).
 
-## Einsatzformen
+## 🧭 Einsatzformen
 
 | Form | Einstieg | Wo es läuft |
 |---|---|---|
@@ -60,7 +65,7 @@ die Host-Liste und die Ausgabe des Rundgangs enthalten echte Maschinennamen: Leg
 und zeige mit `--config` darauf. `examples/` enthält dieselben Dateien mit erfundenen Namen; der Datenschutztest
 (`tests/test_privacy_scan.py`) durchsucht diesen Baum und muss grün bleiben.
 
-## Start in fünf Minuten (eine Linux-GPU-Maschine, ohne ssh)
+## 🚀 Start in fünf Minuten (eine Linux-GPU-Maschine, ohne ssh)
 
 ```bash
 pip install .                             # in diesem Verzeichnis; Python ≥ 3.9, sonst wird nichts installiert
@@ -85,11 +90,11 @@ benutzen.
 **Dein Rechner schläft nachts:** siehe `docs/relay.md` (fortgeschritten).
 Jeder Befehl ist `boobook <befehl>`; die älteren Namen `boobook-<befehl>` funktionieren weiter.
 
-## Fehlerfälle auf einem Rechner ausprobieren
+## 🧪 Fehlerfälle auf einem Rechner ausprobieren
 
 Übrig gebliebener Prozess, untätiger Schritt, Ausweichplan: `docs/try-local.md`.
 
-## Konfiguration
+## ⚙️ Konfiguration
 
 Eine JSON-Datei (`docs/config.md`); Planformat in `docs/plan-schema.md`. Meldungen auf Englisch oder Chinesisch
 (`lang`). Rauschboden und Tabelle freier Karten: `docs/noise.md`.
@@ -102,13 +107,13 @@ zeigt und liest Zeiten in dieser Zone: `boobook-up` kopiert sie auf die Maschine
 Epochensekunden oder ISO 8601 mit Offset, und eine Maschine, deren Uhr in einer anderen Zone läuft, meldet das
 einmal in ihren Ereignissen.
 
-## Meldungen
+## 🔔 Meldungen
 
 Standard: nur Dateien (`events.log`, `status.json`, die Tafel). Optionale Kanäle, alle standardmäßig aus und
 erst nach dem Entdoppeln gespeist: Datei, E-Mail, wandb, Webhook (`docs/notify/`). Warum wir standardmäßig nichts
 verschicken: `docs/design.md`, „Alerts".
 
-## Betrieb
+## 🛠️ Betrieb
 
 Wie eine Kette aufgehängt, übergeben und beobachtet wird: `docs/how-it-works.md`. Betriebsregeln:
 `docs/operating.md`. `boobook-done` und der optionale Agent-Wächter: `docs/operating.md`, `docs/steward.md`.
@@ -116,7 +121,7 @@ Wie eine Kette aufgehängt, übergeben und beobachtet wird: `docs/how-it-works.m
 Fünf Gewohnheiten aus dem langen Lauf und die eine Grenze, die kein Werkzeug auf der Maschine beheben kann:
 `docs/operating.md`.
 
-## Tests
+## ✅ Tests
 
 ```bash
 python3 -m unittest discover -s tests -t tests
@@ -135,7 +140,7 @@ mit einer kurzen Kette aus zwei Schritten auf einer gemieteten Maschine geprüft
 Flotte anvertraust, lass eine vollständige Kette auf einer gemieteten Maschine und einen Relay-Rundgang dagegen
 laufen.
 
-## Grenzen
+## ⚠️ Grenzen
 
 - Watchdog: nur Linux (`fcntl`, `/proc`, `setsid`). Rundgang: jedes POSIX-System mit ssh.
 - GPU-Auslesen: NVIDIA (`nvidia-smi`) oder keins; andere Hersteller brauchen ein Backend.
@@ -145,6 +150,6 @@ laufen.
 - Abschalten kann es eine Maschine nur, wenn du ihm einen Befehl gibst (`on_chain_end`).
 - Die Module Kartencheck und Rauschboden sind in diesem Release neu und hatten noch kein unabhängiges Code-Review.
 
-## Lizenz
+## 📄 Lizenz
 
 Wird vor dem ersten öffentlichen Release festgelegt.
