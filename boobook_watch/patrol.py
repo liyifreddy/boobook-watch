@@ -259,7 +259,9 @@ def judge_host(host, data, err, expects, cfg, kind=None):
                 e = xs[-1]
                 more = T("p_alert_more", n=len(xs) - 1) if len(xs) > 1 else ""
                 bucket.append(T("p_alert", t=hm(e.get("epoch")), text=e.get("text", e.get("what")), more=more))
-                acks.append("%s (--home %s)" % (name, os.path.dirname(c["dir"])))
+                a = "%s (--home %s)" % (name, os.path.dirname(c["dir"]))
+                if a not in acks:       # a chain with both ⛔ and ⚠️ is named once
+                    acks.append(a)
         if s.get("last_alert") and s["last_alert"].get("repeat", 1) > 1:
             line += T("p_chain_repeat", n=s["last_alert"]["repeat"])
         para.append(line)

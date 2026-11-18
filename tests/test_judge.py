@@ -57,6 +57,12 @@ class Judge(unittest.TestCase):
         self.assertTrue(any("run_job" in x for x in r["stop"]), r)
         self.assertFalse(any("c1" in x and "跑" in x for x in r["stop"]), r)
 
+    def test_a_chain_with_stop_and_warn_alerts_is_named_once_for_ack(self):
+        ev = [{"level": "⚠️", "kind": "rc139", "epoch": 1, "text": "crashed, re-running"},
+              {"level": "⛔", "kind": "crash_exhausted", "epoch": 2, "text": "crashed 3 times"}]
+        r = self.j(data([chain("c1", state="done_with_failures", events=ev)]))
+        self.assertEqual(len(r["acks"]), 1, r["acks"])
+
     def test_healthy_is_silent(self):
         r = self.j(data([chain()]))
         self.assertEqual((r["stop"], r["warn"]), ([], []))
