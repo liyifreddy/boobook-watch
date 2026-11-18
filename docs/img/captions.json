@@ -1,0 +1,111 @@
+{
+  "_note": "Single source for the feature-figure captions and the one-line feature list in README.md / README.zh-CN.md / README.de.md. Edit here, then run: python3 tools/caption_image.py --check-readme  (and re-render the images). 'de' is a draft (to be reviewed).",
+  "panels": [
+    {
+      "id": "relay",
+      "row": "core",
+      "docs": [
+        "docs/how-it-works.md"
+      ]
+    },
+    {
+      "id": "rescue",
+      "row": "core",
+      "docs": [
+        "docs/recovery.md"
+      ]
+    },
+    {
+      "id": "patrol",
+      "row": "core",
+      "docs": [
+        "docs/patrol.md",
+        "docs/steward.md"
+      ]
+    },
+    {
+      "id": "intake",
+      "row": "optional",
+      "docs": [
+        "docs/plan-schema.md#intake-card-admission"
+      ]
+    },
+    {
+      "id": "contention",
+      "row": "optional",
+      "docs": [
+        "docs/noise.md",
+        "docs/snapshot.md"
+      ]
+    },
+    {
+      "id": "shutdown",
+      "row": "optional",
+      "docs": [
+        "docs/release.md",
+        "docs/config.md#optional-deadlines-release-outside-jobs-patrol-checks-all-off-by-default"
+      ]
+    }
+  ],
+  "zh": {
+    "title": {
+      "relay": "接力",
+      "rescue": "自救",
+      "patrol": "巡查",
+      "intake": "上机检查",
+      "contention": "有人占卡",
+      "shutdown": "收工"
+    },
+    "captions": {
+      "relay": "一步做完，下一步才起；卡没空就等",
+      "rescue": "崩了重跑，残留清干净，不行走退路",
+      "patrol": "挨台看一遍，出一张板子；可选 agent 值守",
+      "intake": "新卡先查硬件、试跑一段，坏卡不用",
+      "contention": "账对不上，就是有人占着",
+      "shutdown": "到点停，标记齐了才关机"
+    },
+    "banner_alt": "一只澳洲 boobook 猫头鹰夜里守着一排 GPU 机柜，机器人把任务箱一台接一台传下去",
+    "before_after_alt": "左：没有猫头鹰，机器人睡着、摔倒没人管、角落里的机器空着计费；右：猫头鹰守着，摔倒的爬起来，任务箱接着传，空机柜关了灯"
+  },
+  "en": {
+    "title": {
+      "relay": "Relay",
+      "rescue": "Self-rescue",
+      "patrol": "Patrol",
+      "intake": "Card check",
+      "contention": "Someone else on the card",
+      "shutdown": "Shutdown"
+    },
+    "captions": {
+      "relay": "One step done, the next one starts",
+      "rescue": "Crash, retry, sweep, fall back",
+      "patrol": "One board for every machine",
+      "intake": "Check new machines first",
+      "contention": "Spot who else is on the card",
+      "shutdown": "Stop on time, shut down on the flag"
+    },
+    "banner_alt": "A small Australian boobook owl watches over a row of GPU cabinets at night while robots pass job crates from one cabinet to the next",
+    "before_after_alt": "Left, without the owl: a robot asleep, a fallen robot nobody helps, an idle machine still billing in the corner. Right, with the owl: the fallen robot is back up, crates move along the row, the idle cabinet is switched off"
+  },
+  "de": {
+    "_status": "draft, to be reviewed",
+    "title": {
+      "relay": "Staffel",
+      "rescue": "Selbsthilfe",
+      "patrol": "Rundgang",
+      "intake": "Kartencheck",
+      "contention": "Fremde auf der Karte",
+      "shutdown": "Feierabend"
+    },
+    "captions": {
+      "relay": "Ein Schritt fertig, dann der nächste",
+      "rescue": "Absturz, Neustart, aufräumen, Ausweichplan",
+      "patrol": "Eine Tafel für alle Maschinen",
+      "intake": "Neue Maschinen zuerst prüfen",
+      "contention": "Sehen, wer sonst auf der Karte ist",
+      "shutdown": "Pünktlich stoppen, erst mit Flagge abschalten"
+    },
+    "banner_alt": "Ein kleiner australischer Boobook-Kauz wacht nachts über eine Reihe GPU-Schränke, Roboter reichen Kisten von Schrank zu Schrank weiter",
+    "before_after_alt": "Links ohne Kauz: ein Roboter schläft, ein gestürzter liegt allein, eine leere Maschine kostet in der Ecke weiter Geld. Rechts mit Kauz: der Gestürzte steht wieder, die Kisten wandern weiter, der leere Schrank ist aus"
+  }
+}

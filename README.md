@@ -3,7 +3,7 @@
 [![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
 
 > Status: **0.1.0 release candidate.** Not yet on PyPI or a public repository. Interfaces may still change.
-> 中文说明：[README.zh-CN.md](README.zh-CN.md)
+> English · [中文](README.zh-CN.md) · [Deutsch](README.de.md)
 
 Keep unattended GPU job chains moving overnight, and make sure someone knows when they stop.
 
@@ -18,35 +18,25 @@ data-generation chains around the clock; the rules below about leftover processe
 
 ## What it does
 
-- **On the GPU machine** – one watchdog per chain runs a plan step by step. A step counts as done only if it
-  ended by itself and wrote its *done flag* (exit code 0 alone is not enough; log words and claim files are never
-  read). Before every new launch – first try, crash re-run or fallback – it checks STOP, the disks and the
-  step's GPUs, card by card; a GPU it cannot read is never treated as empty. Two explicit exceptions, both
-  written as alerts: a GPU still busy after `empty_wait_min` is used anyway (⚠️), and
-  `gpu_unknown_policy: start_after` starts after a wait (⛔). It re-runs crashed steps a limited number of times
-  (139 / 134 / SIGSEGV / SIGABRT / 137), switches to a fixed fallback when a step fails, stops steps that idle on
-  the GPU, pauses when a disk runs low, and writes every incident as one readable sentence
-  (where · what happened · what it did · what you must do · which file).
-- **Leftover processes are swept** – every process a step starts carries `BOOBOOK_CHAIN` / `BOOBOOK_STEP` in its
-  environment. After each attempt, after a stop and at the chain's end, whatever still carries the tag is
-  terminated (SIGTERM, then SIGKILL) and reported; if something survives SIGKILL, no new step starts.
-- **Plans are checked before anything starts** – no owner, a step without name / cmd / done, a relative done
-  path, a done directory that is not writable: refused with the reason, and the refusal is still visible on the
-  board.
-- **Restarts keep the evidence** – the previous run's terminal flags are renamed `*.keep_<stamp>`, never deleted.
-- **First episode first** – optionally, the first episode of a step runs alone; the rest starts only when its
-  readout file says what you configured it must say (`watchdog.first_episode_require`).
-- **From your computer** – a read-only patrol visits every machine over ssh, compares with what *should* be
-  running, and writes a one-page board: ⛔ act now / ⚠️ look / ✅ fine; exit code 0 / 1 / 2.
-- **From an always-on relay** – the same patrol by cron every 30 minutes, with a key restricted to the
-  read-only probe, so there is a timestamped record while your computer is off.
-- **Card intake and noise floor** (off by default) – `boobook-intake` runs one fixed protocol on a card from a
-  fresh directory and publishes a credential only if it passes with an unchanged fingerprint; with
-  `intake.require_intake` no other chain starts without it. `noise.enabled` records per-episode times, who else is
-  on the card, a baseline with a quality label, and yellow "may be disturbed" intervals next to the run.
-  `intake.enabled` adds a hardware check per GPU and bad-GPU marking (`docs/plan-schema.md`, "Card check").
-- **Contention records** – who else was on the GPU and CPU at each step start and end, in a snapshot you can
-  keep next to the experiment.
+<!-- figure, once drawn: ![The six features](docs/img/boobook-features.en.jpg) -->
+
+<!-- features:start (generated from docs/img/captions.json) -->
+
+**Core** (always on):
+
+- **Relay** – One step done, the next one starts. [how-it-works.md](docs/how-it-works.md)
+- **Self-rescue** – Crash, retry, sweep, fall back. [recovery.md](docs/recovery.md)
+- **Patrol** – One board for every machine. [patrol.md](docs/patrol.md) · [steward.md](docs/steward.md)
+
+**Optional** (each one a switch, off by default):
+
+- **Card check** – Check new machines first. [plan-schema.md](docs/plan-schema.md#intake-card-admission)
+- **Someone else on the card** – Spot who else is on the card. [noise.md](docs/noise.md) · [snapshot.md](docs/snapshot.md)
+- **Shutdown** – Stop on time, shut down on the flag. [release.md](docs/release.md) · [config.md](docs/config.md#optional-deadlines-release-outside-jobs-patrol-checks-all-off-by-default)
+
+<!-- features:end -->
+
+Longer version: [docs/features-detail.md](docs/features-detail.md).
 
 ## Deployment shapes
 
