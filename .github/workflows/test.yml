@@ -8,8 +8,14 @@ jobs:
       # One broken cell must not cancel the others.
       fail-fast: false
       matrix:
-        python: ['3.9', '3.10', '3.11', '3.12', '3.13']
-    runs-on: ubuntu-latest
+        include:
+          # ubuntu-latest is 26.04 and setup-python has no 3.9 build for it; 3.9 is still built for 22.04.
+          - {os: ubuntu-22.04, python: '3.9'}
+          - {os: ubuntu-latest, python: '3.10'}
+          - {os: ubuntu-latest, python: '3.11'}
+          - {os: ubuntu-latest, python: '3.12'}
+          - {os: ubuntu-latest, python: '3.13'}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
