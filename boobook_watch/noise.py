@@ -11,6 +11,12 @@ Per card, every GPU process is one of
   ours             in this chain's process group
   confirmed_other  visible on this machine, not this chain (the same user's other jobs included)
   unknown          PID not visible here (containers report host PIDs)
+Ours = this chain's process group plus every process carrying its BOOBOOK_CHAIN tag (setsid children included).
+The process list is not enough on its own (WSL and many containers list no GPU process at all), so each watched
+card is also reconciled by memory (account()): used - card_floor_mb - memory of every listed process. More than
+foreign_mem_mb left over is "foreign" when our step's own processes were listed (or nothing of ours runs there), and
+"unseen" when our step runs on the card but none of its processes is listed: we cannot tell ours from theirs, so the
+episode is not clean either. pmon is not implemented: its observation is "off", never required.
 Each sample records its observation quality (nvidia-smi answered, CPU sampled, pmon); missing = "missing", never 0.
 
 Baseline (per key = fingerprint + plan noise_key): verified = every required observation succeeded during its
@@ -143,14 +149,43 @@ def classify(apps, gpus, our_pids, alive=None, all_cards=None):
 
 
 def observe(gpu, gpu_err, cpu_ok, pmon_ok=None):
-    """Observation quality of one sample."""
+    """Observation quality of one sample. pmon_ok None = pmon is not sampled at all ("off"), not a failed sample."""
     return {"smi": "ok" if (gpu and not gpu_err) else "missing", "cpu": "ok" if cpu_ok else "missing",
-            "pmon": "ok" if pmon_ok else "missing"}
+            "pmon": "off" if pmon_ok is None else ("ok" if pmon_ok else "missing")}
 
 
 def obs_ok(obs, cfg):
-    need = ["smi", "cpu"] + (["pmon"] if ncfg(cfg).get("require_pmon") else [])
+    # pmon is only required where it is sampled: "off" (not implemented yet) must not make every baseline limited
+    need = ["smi", "cpu"] + (["pmon"] if ncfg(cfg).get("require_pmon") and obs.get("pmon") != "off" else [])
     return all(obs.get(k) == "ok" for k in need)
+
+
+def account(gpu, per, ours_on, cfg):
+    """Reconcile each card's used memory with the processes we can see.
+    gpu: nvidia-smi rows; per: classify() result; ours_on: cards where one of our steps runs.
+    -> {card: {"state": "clean"|"foreign"|"unseen", "used_mb", "util", "ours_mb", "listed_mb", "residual_mb"}}"""
+    n = ncfg(cfg)
+    floor = float(n.get("card_floor_mb", 500))
+    thr = float(n.get("foreign_mem_mb", 1024))
+    rows = {g.get("index"): g for g in gpu or []}
+    out = {}
+    for g, v in per.items():
+        row = rows.get(g)
+        if row is None or not isinstance(row.get("mem_mb"), (int, float)):
+            out[g] = {"state": "unseen", "why": "no_reading"}
+            continue
+        ours_mb = sum(a.get("mem_mb") or 0 for a in v["ours"])
+        listed = ours_mb + sum(a.get("mem_mb") or 0 for a in v["confirmed_other"] + v["unknown"])
+        resid = row["mem_mb"] - floor - listed
+        if resid > thr:
+            state = "unseen" if (g in ours_on and not v["ours"]) else "foreign"
+        elif v["unknown"]:
+            state = "unseen"
+        else:
+            state = "clean"
+        out[g] = {"state": state, "used_mb": row["mem_mb"], "util": row.get("util"), "ours_mb": ours_mb,
+                  "listed_mb": listed, "residual_mb": round(resid)}
+    return out
 
 
 # ------------------------------------------------------------------ baseline store
@@ -189,7 +224,9 @@ def make_baseline(eps, samples, cfg, source):
     """eps: exact-timed episodes; those with confirmed_other excluded. -> baseline entry (or pending)."""
     q = [(e, episode_quality(e, samples, cfg)) for e in eps]
     use = [(e, k) for e, k in q if k != "other"]
+    steps = {e.get("step") for e, _ in use}
     entry = {"id": None, "source": source, "episodes": [e["episode_id"] for e, _ in use], "n": len(use),
+             "step": steps.pop() if len(steps) == 1 else None,
              "median_s": round(statistics.median([e["dur_s"] for e, _ in use]), 3) if use else None}
     entry["quality"] = "verified" if use and all(k == "verified" for _, k in use) else "limited"
     entry["id"] = hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()[:12]
@@ -269,6 +306,7 @@ class Tracker:
         if self.last_sample is not None and now - self.last_sample > self.gap_s:
             self._emit({"v": V, "type": "gap", "chain": self.chain, "t_start": self.last_sample, "t_end": now,
                         "why": "watchdog down"})
+            self.last_sample = now          # that stretch is recorded once, not again as "no samples"
         self._save()
 
     def start_step(self, step, phase, attempt, gpus):
@@ -285,8 +323,12 @@ class Tracker:
         obs = observe(gpu, gpu_err, cpu_ok, pmon_ok)
         self.last_obs = obs
         per = classify(apps, gpus, our_pids, all_cards=all_cards) if obs["smi"] == "ok" else {}
-        unknown = obs["smi"] != "ok" or any(v["unknown"] for v in per.values())
-        other = any(v["confirmed_other"] for v in per.values())
+        acc = account(gpu, per, set(gpus), self.cfg) if per else {}
+        unknown = obs["smi"] != "ok" or any(a["state"] == "unseen" for a in acc.values())
+        other = any(v["confirmed_other"] for v in per.values()) or any(a["state"] == "foreign" for a in acc.values())
+        if self.last_sample is not None and now - self.last_sample > self.gap_s and self.probe_gap is None:
+            self._emit({"v": V, "type": "gap", "chain": self.chain, "t_start": self.last_sample, "t_end": now,
+                        "why": "no samples"})       # e.g. the machine slept: nobody looked, so nothing is clean
         self.samples.append({"t": now, "obs": obs, "unknown": unknown, "other": other})
         # probe failed: a gap while it lasts
         if obs["smi"] != "ok":
@@ -306,6 +348,17 @@ class Tracker:
                     self._open(iid, [g], now, reasons, obs)
             elif iid in self.open:
                 self._close(iid, now)
+        # memory nobody listed (foreign) / processes we cannot tell apart (unseen)
+        for g in per:
+            a = acc.get(g) or {}
+            for kind in ("foreign", "unseen"):
+                iid = "%s_gpu%s" % (kind, g)
+                if a.get("state") == kind and iid not in self.open:
+                    self._open(iid, [g], now, [{"kind": kind, "used_mb": a.get("used_mb"), "ours_mb": a.get("ours_mb"),
+                                                "residual_mb": a.get("residual_mb"), "util": a.get("util"),
+                                                "why": a.get("why")}], obs)
+                elif a.get("state") != kind and iid in self.open:
+                    self._close(iid, now)
         self._episodes(now, obs)
         self._save()
 
@@ -325,11 +378,15 @@ class Tracker:
             self._emit(ep)
         if not new:
             return
-        exact = [e for e in self.episodes if e["timing"] == "exact"]
+        # judged per step and phase: steps of one chain may run different work, first episodes differ from the rest
+        cur = (self.ident.get("step"), self.ident.get("phase"))
+        exact = [e for e in self.episodes if e["timing"] == "exact" and (e["step"], e["phase"]) == cur]
         if not self.baseline and self.freeze and len(exact) >= self.k:
             self.freeze_baseline(exact[:self.k], "chain:%s" % self.chain)
         if not self.baseline or self.baseline.get("median_s") is None:
             return
+        if self.baseline.get("step") not in (None, cur[0]):
+            return          # the baseline was taken on another step: no comparison
         win = exact[-self.window:]
         if len(win) < self.window:
             return
@@ -423,12 +480,14 @@ def read_sidecar(path):
 def marks(path, episode_ids):
     """For a readout: which of its episodes may be disturbed. -> {"sidecar": "ok"|"missing", "marked": {eid: [ids]},
     "unmatched": [eids not in the sidecar], "unknown_timing": [eids], "clean": [eids]}. A missing sidecar or an
-    unmatched episode is reported as such, never as clean."""
+    unmatched episode is reported as such, never as clean. "unobserved": {eid: [ids]} - episodes that overlap a time
+    nobody looked (gap) or an "unseen" interval and nothing worse: not clean, not known to be disturbed."""
     got = read_sidecar(path)
     if got is None:
-        return {"sidecar": "missing", "marked": {}, "unmatched": list(episode_ids), "unknown_timing": [], "clean": []}
-    eps, ivs, _ = got
-    out = {"sidecar": "ok", "marked": {}, "unmatched": [], "unknown_timing": [], "clean": []}
+        return {"sidecar": "missing", "marked": {}, "unobserved": {}, "unmatched": list(episode_ids),
+                "unknown_timing": [], "clean": []}
+    eps, ivs, gaps = got
+    out = {"sidecar": "ok", "marked": {}, "unobserved": {}, "unmatched": [], "unknown_timing": [], "clean": []}
     for eid in episode_ids:
         e = eps.get(eid)
         if e is None:
@@ -437,15 +496,23 @@ def marks(path, episode_ids):
         if e.get("timing") != "exact":
             out["unknown_timing"].append(eid)
             continue
-        hit = []
+        hit, blind = [], []
+        for gp in gaps:
+            if e["t_start"] < gp["t_end"] and e["t_end"] > gp["t_start"]:
+                blind.append("gap:%s-%s" % (gp["t_start"], gp["t_end"]))
         for iv in ivs.values():
             on_card = not iv.get("gpu") or not e.get("gpu") or set(iv["gpu"]) & set(e["gpu"])
             te = iv["t_end"] if iv.get("t_end") is not None else float("inf")
             slow_win = any(eid in (r.get("window") or []) for r in iv.get("reasons", []))
             if slow_win or (on_card and e["t_start"] < te and e["t_end"] > iv["t_start"]):
-                hit.append(iv["id"])
+                if all(r.get("kind") == "unseen" for r in iv.get("reasons") or [{}]) and iv.get("reasons"):
+                    blind.append(iv["id"])
+                else:
+                    hit.append(iv["id"])
         if hit:
             out["marked"][eid] = sorted(hit)
+        elif blind:
+            out["unobserved"][eid] = sorted(blind)
         else:
             out["clean"].append(eid)
     return out

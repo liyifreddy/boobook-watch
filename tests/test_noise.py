@@ -15,7 +15,7 @@ from boobook_watch import patrol as PT
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tmpdir()
-        self.cfg = make_cfg(self.tmp, noise={"enabled": True, "k": 3, "window": 3, "slow_pct": 30})[0]
+        self.cfg = make_cfg(self.tmp, noise={"enabled": True, "k": 3, "window": 3, "slow_pct": 30, "gap_s": 60})[0]
         self.prod = os.path.join(self.tmp, "out", "episodes.jsonl")
         os.makedirs(os.path.dirname(self.prod))
         self.chome = os.path.join(self.tmp, "watch", "c1")
@@ -36,8 +36,11 @@ class Base(unittest.TestCase):
         with open(self.prod, "a") as f:
             f.write(raw if raw is not None else json.dumps(dict({"episode_file": name, "t_start": t0, "t_end": t1}, **extra)) + "\n")
 
-    def tick(self, tr, now, apps=(), ok=True, cpu=True, our=(1,)):
+    OURS = ({"pid": 1, "mem_mb": 2500, "gpu_index": 0},)   # our step, listed: the card's memory adds up
+
+    def tick(self, tr, now, apps=None, ok=True, cpu=True, our=(1,)):
         gpu = [{"index": 0, "util": 50, "mem_mb": 3000, "mem_total_mb": 48000}] if ok else []
+        apps = self.OURS if apps is None else apps
         tr.tick(now, [0], gpu, list(apps), None if ok else "nvidia-smi failed", cpu, set(our), all_cards=[0])
 
     def side(self):
@@ -141,8 +144,8 @@ class Attribution(Base):
         self.step(tr)
         self.tick(tr, 1.0, cpu=False)
         self.assertEqual(tr.last_obs["cpu"], "missing")
-        self.assertEqual(tr.last_obs["pmon"], "missing")
-        self.assertEqual(tr.status()["obs"]["pmon"], "missing")
+        self.assertEqual(tr.last_obs["pmon"], "off")             # pmon is not sampled at all: "off", not a failure
+        self.assertEqual(tr.status()["obs"]["pmon"], "off")
 
     def test_failed_sample_with_empty_list_is_not_verified(self):
         tr = self.tracker()
@@ -203,7 +206,7 @@ class Marks(Base):
     def baseline_then(self, tr, durs, t=100.0, apps_from=None, apps=()):
         for i, d in enumerate(durs):
             self.ep("e%d" % i, t, t + d)
-            now_apps = apps if apps_from is not None and i >= apps_from else ()
+            now_apps = list(self.OURS) + list(apps) if apps_from is not None and i >= apps_from else None
             self.tick(tr, t + d / 2, apps=now_apps)
             self.tick(tr, t + d + 0.5, apps=now_apps)
             t += d + 1

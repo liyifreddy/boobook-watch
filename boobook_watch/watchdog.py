@@ -715,7 +715,8 @@ class Watchdog:
             if self.noise.step is None or self.noise.step.get("name") != st["name"]:
                 self.noise.start_step(st, "first_episode" if c.get("mode") == "first_episode" else "rest", c.get("try") or 1,
                                       self.need_gpus(st) or self.gpus)
-            ours = {pid for pid, _ in P.group_members(c["pid"])} | {c["pid"], os.getpid()}
+            # ours = the step's group plus everything carrying this chain's tag (setsid children left the group)
+            ours = {pid for pid, _ in P.group_members(c["pid"])} | {c["pid"], os.getpid()} | set(self.tagged_procs())
             self.noise.tick(time.time(), self.need_gpus(st) or self.gpus, self.gpu, self.gpu_apps, self.gpu_err,
                             self.load is not None, ours, all_cards=[g.get("index") for g in self.gpu])
         except Exception as e:     # the noise floor only records: it must never break the chain

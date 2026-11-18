@@ -352,7 +352,57 @@ def judge_host(host, data, err, expects, cfg, kind=None):
                               owner=", ".join(sorted(owners_running))))
     if not data.get("chains"):
         para.append(T("p_no_chains"))
+    if (cfg.get("board") or {}).get("gpu_table"):
+        res["cards"] = card_rows(data, running_chains, cfg)
     return res
+
+
+def bad_gpus(data):
+    """Cards the machine's health check marked bad (intake credential "bad_gpus"); [] when there is none."""
+    for src in (data, data.get("intake") or {}):
+        b = src.get("bad_gpus") if isinstance(src, dict) else None
+        if isinstance(b, list):
+            return [x for x in b if isinstance(x, int)]
+    for c in data.get("chains") or []:
+        b = ((c.get("status") or {}).get("intake") or {}).get("bad_gpus")
+        if isinstance(b, list):
+            return [x for x in b if isinstance(x, int)]
+    return []
+
+
+def card_rows(data, running_chains, cfg):
+    """One row per card for the free-card table. Foreign load is found by reconciling memory, not only by the
+    process list (which is empty on WSL and in many containers): used - card_floor_mb - listed processes."""
+    n, b = cfg.get("noise") or {}, cfg.get("board") or {}
+    floor, thr = float(n.get("card_floor_mb", 500)), float(n.get("foreign_mem_mb", 1024))
+    busy = float(b.get("busy_util", 10))
+    gpus = [g for g in data.get("gpu", []) if g.get("index") is not None]
+    apps = data.get("gpu_apps", data.get("apps", [])) or []
+    bad = set(bad_gpus(data))
+    rows = []
+    for g in gpus:
+        i = g["index"]
+        on = [a for a in apps if a.get("gpu_index") == i or (a.get("gpu_index") is None and len(gpus) == 1)]
+        ours = [a for a in on if a.get("ours")]
+        names = sorted({"%s/%s" % (a.get("chain"), a.get("step")) if a.get("chain") else "pid %s" % a.get("pid")
+                        for a in ours})
+        watched = [ch for ch, _, w in running_chains if w is None or i in w]
+        names += [ch for ch in watched if not any(x.startswith(ch + "/") for x in names)]
+        other_mb = sum(a.get("mem_mb") or 0 for a in on if not a.get("ours"))
+        resid = (g.get("mem_mb") or 0) - floor - sum(a.get("mem_mb") or 0 for a in on)
+        foreign, unseen = other_mb, False
+        if resid > thr:
+            if watched and not ours:
+                unseen = True          # our chain is on it but lists nothing: cannot split ours from theirs
+            else:
+                foreign += resid
+        util = g.get("util") or 0
+        foreign_util = util > busy and not names
+        rows.append({"gpu": i, "util": g.get("util"), "mem_mb": g.get("mem_mb"), "mem_total_mb": g.get("mem_total_mb"),
+                     "ours": names, "foreign_mb": round(foreign), "foreign_util": foreign_util, "unseen": unseen,
+                     "bad": i in bad,
+                     "free": not (i in bad or names or foreign > thr or foreign_util or unseen or util > busy)})
+    return rows
 
 
 # ------------------------------------------------------------------ one round
@@ -380,6 +430,8 @@ def run_round(cfg, hosts=None, extra_homes=(), mode="stdin", runner=subprocess.r
         rec["warn"] += r["warn"]
         rec["paras"].append(r["para"])
         rec["acks"] += [a for a in r["acks"] if a not in rec["acks"]]
+        if "cards" in r:
+            rec.setdefault("cards", []).extend(dict(x, host=h) for x in r["cards"])
     for h in skipped:
         rec["paras"].append([t(cfg, "p_not_patrolled", host=h,
                                chains=", ".join(e["chain"] for e in exp if e["host"] == h))])

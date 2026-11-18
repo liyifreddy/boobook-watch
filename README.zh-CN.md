@@ -41,6 +41,7 @@ bin/boobook-patrol --config ~/boobook-deploy/boobook.json; echo "exit $?"
 cat patrol_out/board.md
 ```
 配置见 `docs/config.md`，计划格式见 `docs/plan-schema.md`；消息可选中文（`lang: "zh"`）。
+底噪和空卡表见 `docs/noise.md`。
 
 ## 在本机试一试
 

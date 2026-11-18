@@ -112,6 +112,7 @@ Checked with 0.1.0 on WSL2 with one RTX 4060 Laptop GPU (8 GB).
 ## Configuration
 
 One JSON file (`docs/config.md`); plan format in `docs/plan-schema.md`. Messages in English or Chinese (`lang`).
+Noise floor and free-card table: `docs/noise.md`.
 
 **Time:** you choose one IANA zone (`display_tz`; `boobook-init` fills in your computer's). Every machine shows
 and reads times in it: `boobook-up` copies it to the machine, times without an offset (`plan_end: "08:30"`) are

@@ -60,7 +60,10 @@ DEFAULTS = {
         "fingerprint_exclude": [], "scan_timeout_s": 300, "host_lock_timeout_s": 600,
     },
     # compute noise floor (noise.py): records and marks yellow, never blocks a chain
-    "noise": {"enabled": False, "slow_pct": 30, "window": 3, "k": 5, "require_pmon": False, "gap_s": 0},
+    "noise": {"enabled": False, "slow_pct": 30, "window": 3, "k": 5, "require_pmon": False, "gap_s": 0,
+              "card_floor_mb": 500, "foreign_mem_mb": 1024},
+    # board extras (patrol): a per-card table of free cards; off = the board is unchanged
+    "board": {"gpu_table": False, "busy_util": 10},
     "patrol": {
         "hosts_file": "hosts.tsv",          # alias <TAB> patrol(yes/no) <TAB> note ; '#' lines skipped
         "hosts_cmd": None,                  # or: a shell command that prints one host alias per line

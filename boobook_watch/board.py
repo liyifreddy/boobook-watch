@@ -46,11 +46,32 @@ def render(rec, cfg, full_path="last.json"):
         pin.append(T("pin_not_patrolled", hosts=", ".join(rec["not_patrolled"])))
     if pin:
         head += pin + [""]
+    if (cfg.get("board") or {}).get("gpu_table") and rec.get("cards") is not None:
+        body += [""] + gpu_table(rec["cards"], T)
     lines = head + body
     n = int(cfg["patrol"]["max_lines"])
     if len(lines) > n:
         lines = head + body[:max(0, n - len(head) - 1)] + [T("truncated", n=n, path=full_path)]
     return lines
+
+
+def gpu_table(cards, T):
+    """Free-card table: one line per card, then the count of free cards (bad cards never count as free)."""
+    out = [T("sec_gpu_table"), "", T("gt_head"), "|---|---|---|---|---|---|"]
+    for c in cards:
+        mem = "%.1f/%.0fG" % ((c.get("mem_mb") or 0) / 1024, (c.get("mem_total_mb") or 0) / 1024)
+        if c.get("unseen"):
+            fo = T("gt_unseen")
+        elif c.get("foreign_mb", 0) > 0 or c.get("foreign_util"):
+            fo = T("gt_foreign", mem=c.get("foreign_mb", 0) / 1024) + (T("gt_foreign_util") if c.get("foreign_util") else "")
+        else:
+            fo = "-"
+        st = T("gt_bad") if c.get("bad") else (T("gt_free") if c.get("free") else "")
+        out.append("| %s · %s | %s%% | %s | %s | %s | %s |" % (c.get("host"), c.get("gpu"), c.get("util"), mem,
+                                                            ", ".join(c.get("ours") or []) or "-", fo, st))
+    free = sum(1 for c in cards if c.get("free"))
+    out += ["", T("gt_total", free=free, n=len(cards), bad=sum(1 for c in cards if c.get("bad")))]
+    return out
 
 
 def load_rounds(path):

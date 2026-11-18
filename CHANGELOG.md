@@ -40,9 +40,14 @@ that added card intake and the noise floor.
 - Exit code 137 / -9 (out of memory / killed from outside; -9 when the step's own leader is killed) and an adopted
   process that ended without a done flag were not treated as crashes and were never re-run.
 
+### Noise floor by memory reconciliation, free-card table
+- Noise floor reconciles each card's used memory with the listed processes (`noise.card_floor_mb`,
+  `noise.foreign_mem_mb`): unlisted memory next to our listed step is foreign; our step on a card that lists nothing
+  (WSL, containers) is "unseen", never clean. Episodes overlapping gaps or unseen intervals go to `unobserved`.
+  Tagged (`BOOBOOK_CHAIN`) processes count as ours; pmon "off" no longer keeps baselines limited; slow is judged per
+  step. Free-card table on the board (`board.gpu_table`, off by default). See `docs/noise.md`.
+
 ### Known issues
-- Noise floor: when `nvidia-smi` cannot list GPU processes (WSL, some containers), a card with someone else's
-  load on it is recorded as clean (no yellow interval, baseline `verified`); it should count as "cannot see".
 - `boobook-intake show` prints the credential as written at the end of the intake ("ok" = the fingerprint did not
   change during the intake); it does not re-check the environment now, `boobook-intake check PLAN` does.
 - The board's "more than one chain running" ⚠️ also counts a chain whose watchdog is gone.
