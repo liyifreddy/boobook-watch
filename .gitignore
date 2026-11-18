@@ -8,3 +8,5 @@ patrol_out*/
 /hosts.tsv
 *.bak_*
 *.before_*
+build/
+*.egg-info/

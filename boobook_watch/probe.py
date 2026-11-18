@@ -395,6 +395,8 @@ def host_snapshot(homes=(), disk_paths=(), gpu_backend="auto", gpu_fake=None, ow
         la = None
     snap = {"now": int(time.time()), "host": hostname(), "gpu": gpus,
             "gpu_apps": label_apps(apps, procs, tags),
+            # memory in use but no process listed: WSL / containers cannot list GPU processes
+            "apps_visible": not (gpus and not apps and any(int(g.get("mem_mb") or 0) > 0 for g in gpus)),
             "tagged": [dict(pid=k, **v) for k, v in sorted(tags.items())],
             "loadavg": la, "ncpu": os.cpu_count(), "mem": meminfo(), "disk": disks(disk_paths), "procs": procs,
             "clock_zone": clock_zone()}

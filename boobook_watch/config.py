@@ -4,7 +4,8 @@ A config is a JSON file (see examples/boobook.example.json and docs/config.md).
 Nothing here knows about any particular machine: host names, addresses, keys and
 ports come from the user's own ssh configuration, never from this tool.
 
-Lookup order: explicit path -> $BOOBOOK_CONFIG -> built-in defaults.
+Lookup order: explicit path -> $BOOBOOK_CONFIG -> ./boobook.json -> ~/.config/boobook/config.json
+(`boobook init` links it to the deploy directory it writes) -> built-in defaults.
 Relative paths inside the file are resolved against the file's directory.
 
 Time: the user picks ONE IANA zone (`display_tz`); every machine shows and reads times in it.
@@ -24,6 +25,7 @@ DEFAULTS = {
     "messages": {},               # optional overrides: {"key": "template"}
     "display_tz": None,           # IANA name chosen by the user (boobook-init fills it); None = zone of the computer reading the config
     "host": None,                 # how this machine names itself in alerts; None = hostname
+    "default_owner": None,        # owner used when a plan names none (boobook init fills $USER)
     "watch_home": "~/boobook/watch",   # chain directories live in <watch_home>/<chain>/
     "own_users": [],              # extra user names whose processes count as "ours"
     "gpu": {"backend": "auto",    # "auto" (nvidia-smi if present) | "nvidia" | "none" | "fake"
@@ -33,7 +35,8 @@ DEFAULTS = {
         "tick_s": 30, "dedup_s": 1800, "hourly_cap": 20, "kill_grace_s": 30,
         "idle_min": 20, "idle_util": 5,
         "crash_retries": 3, "crash_rcs": [139, 134, -11, -6, 137],
-        "stale_min": 30, "empty_mem_mb": 2000, "empty_wait_min": 20,
+        "stale_min": 30, "empty_mem_mb": 2000,   # MB, or "auto" = this GPU's memory at chain start + empty_auto_margin_mb
+        "empty_auto_margin_mb": 1024, "empty_wait_min": 20,
         "continue_on_fail": True,
         "snapshot_steps": True,   # write a machine snapshot at each step start / end
         "cpu_sample_s": 1.0,      # CPU sampling window for snapshots
@@ -53,7 +56,7 @@ DEFAULTS = {
         "require_intake": False,            # true = an ordinary chain needs a passed intake credential on the card
         "collect_cmd": None,                # template: {out} fresh run dir, {seeds}, {rounds}, {run_id}
         "readout_cmd": None,                # template: {out}; must write {out}/readout.json (structured readout)
-        "seeds": [], "rounds": 3, "pass_min": 14, "tools_version": None, "gpus": [0],
+        "seeds": [], "rounds": 3, "pass_min": None,   # pass_min: must be set when intake is used "tools_version": None, "gpus": [0],
         "episodes": None,                   # the collect step's per-episode JSONL spec (noise.py), for the baseline
         "env_sh": None, "python": "python3", "instance_id_cmd": None,
         "fingerprint_paths": [],            # [{"root", "mode": content|stat, "include", "exclude"}] or {"file"}
@@ -65,6 +68,7 @@ DEFAULTS = {
     # board extras (patrol): a per-card table of free cards; off = the board is unchanged
     "board": {"gpu_table": False, "busy_util": 10},
     "patrol": {
+        "local_hosts": ["local"],           # host names that mean THIS computer: no ssh, probe and start run here
         "hosts_file": "hosts.tsv",          # alias <TAB> patrol(yes/no) <TAB> note ; '#' lines skipped
         "hosts_cmd": None,                  # or: a shell command that prints one host alias per line
         "expect_file": "expect.tsv",
@@ -97,9 +101,9 @@ DEFAULTS = {
     "external": {"enabled": False, "tick_s": 60, "retries": 1, "state_dir": "~/boobook/external"},
     "relay": {
         "ssh_config": None,                 # path to an ssh_config the user maintains; the tool never writes one
-        "python": "/usr/bin/python3",
-        "probe_path": "/opt/boobook/probe.py",
-        "allowed_root": "/data/",           # probe directories must live under this prefix
+        "python": "python3",
+        "probe_path": "~/boobook/probe.py",
+        "allowed_root": None,               # probe directories must live under this prefix; None = the parent of watch_home
         "local_heartbeat_file": None,       # where heartbeat_push puts local_patrol.json on the relay
         "local_stale_min": 60,              # local patrol silent longer than this -> ⚠️ on the relay board
     },
@@ -135,12 +139,26 @@ class ConfigError(SystemExit):
     """A config value that cannot be used. Subclass of SystemExit so entry points stop with the message."""
 
 
+def user_config_path():
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "boobook", "config.json")
+
+
+def find_config(path=None):
+    """explicit -> $BOOBOOK_CONFIG -> ./boobook.json -> ~/.config/boobook/config.json -> None (defaults)."""
+    if path or os.environ.get("BOOBOOK_CONFIG"):
+        return path or os.environ.get("BOOBOOK_CONFIG")
+    for c in (os.path.join(os.getcwd(), "boobook.json"), user_config_path()):
+        if os.path.isfile(c):
+            return c
+    return None
+
+
 def load(path=None, overrides=None):
     cfg = copy.deepcopy(DEFAULTS)
-    path = path or os.environ.get("BOOBOOK_CONFIG")
+    path = find_config(path)
     base_dir = os.getcwd()
     if path:
-        path = os.path.abspath(os.path.expanduser(path))
+        path = os.path.realpath(os.path.expanduser(path))   # a linked ~/.config file resolves against the deploy dir
         with open(path, encoding="utf-8") as f:
             _merge(cfg, json.load(f))
         base_dir = os.path.dirname(path)
@@ -151,6 +169,8 @@ def load(path=None, overrides=None):
             cfg[sec][key] = os.path.join(base_dir, v)
         elif v:
             cfg[sec][key] = os.path.expanduser(v)
+    if not cfg["relay"].get("allowed_root"):
+        cfg["relay"]["allowed_root"] = os.path.dirname(os.path.expanduser(cfg["watch_home"]).rstrip("/")).rstrip("/") + "/"
     cfg["_path"] = path
     validate(cfg)
     return cfg
@@ -159,13 +179,16 @@ def load(path=None, overrides=None):
 def validate(cfg):
     """Checks that must fail at start, not in the middle of a night."""
     _zone(cfg)
+    em = cfg["watchdog"].get("empty_mem_mb")
+    if em != "auto" and not (isinstance(em, (int, float)) and not isinstance(em, bool)):
+        raise ConfigError("watchdog.empty_mem_mb must be a number of MB or \"auto\", got %r" % (em,))
     pol = cfg["watchdog"].get("gpu_unknown_policy")
     if pol not in ("wait", "start_after"):
         raise ConfigError("watchdog.gpu_unknown_policy must be 'wait' or 'start_after', got %r" % (pol,))
 
 
 # keys a GPU machine needs; everything else (patrol commands, relay, notify secrets) stays on the user's computer
-REMOTE_KEYS = ("lang", "messages", "display_tz", "watch_home", "own_users", "gpu", "disks", "watchdog", "intake", "noise")
+REMOTE_KEYS = ("lang", "messages", "display_tz", "default_owner", "watch_home", "own_users", "gpu", "disks", "watchdog", "intake", "noise")
 REMOTE_PATROL_KEYS = ("other_gpu_mem_mb", "other_cpu_pct", "load_per_cpu")   # used by on-machine snapshots
 
 
@@ -337,15 +360,9 @@ def init_config(path, tz=None, example=None):
 
 
 def main(argv=None):
-    import argparse
-    ap = argparse.ArgumentParser(prog="boobook-init", description="Write a first boobook.json; the time zone is taken "
-                                 "from this computer and shown so you can check it. Existing files are never overwritten.")
-    ap.add_argument("path", nargs="?", default="boobook.json")
-    ap.add_argument("--tz", help="IANA zone to use instead of this computer's, e.g. Europe/Madrid")
-    a = ap.parse_args(argv)
-    tz = init_config(a.path, a.tz)
-    print("wrote %s · display_tz = %s · every machine will show times in this zone" % (a.path, tz))
-    return 0
+    """`boobook-init` is now the wizard in init.py (kept as an alias)."""
+    from . import init
+    return init.main(argv)
 
 
 if __name__ == "__main__":

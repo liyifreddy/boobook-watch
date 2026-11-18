@@ -128,7 +128,7 @@ class Registration(Base):
         with open(cfg["patrol"]["expect_file"], encoding="utf-8") as f:
             rows = [ln for ln in f if "nofe3" in ln]
         self.assertEqual(len(rows), 1, "a refused plan is still registered once")
-        self.assertIn("起链被拒", rows[0])
+        self.assertIn("[refused]", rows[0])
 
     def test_explicit_exemption_with_reason_runs(self):
         cfg, path = self.cfg()

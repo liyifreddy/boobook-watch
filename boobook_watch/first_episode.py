@@ -16,9 +16,8 @@ configured, not built in: watchdog.first_episode_require is a list of rules, eac
     {"path": "a.b.c", "op": "present"}     the key is there (null allowed)
 The default is [{"path": "ok", "op": "true"}]: the runner says in one field whether its first episode is usable.
 When a rule fails and the object holding the value has a "reason" string, the reason is quoted on the board.
-A typical stricter set (recording read back, an evaluator that could judge, spec columns written):
-    [{"path": "rec_readback.ok", "op": "true"}, {"path": "evaluator.available", "op": "true"},
-     {"path": "evaluator.result", "op": "not_null"}, {"path": "spec.spec_ok", "op": "true"}]
+A typical stricter set (the checkpoint loaded, enough episodes were measured):
+    [{"path": "checkpoint_loaded", "op": "true"}, {"path": "metrics.n", "op": "not_null"}]
 An unknown op or a rule without a path refuses the start.
 """
 import json

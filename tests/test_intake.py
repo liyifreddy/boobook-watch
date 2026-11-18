@@ -195,7 +195,7 @@ class Fingerprint(Base):
         self.assertNotEqual(fp0["digest"], IN.UNKNOWN, fp0["why"])
         os.makedirs(os.path.join(card.code, "pkg", "__pycache__"))
         for rel in ("pkg/__pycache__/expert.cpython-310.pyc", "pkg/expert.pyc", "run.log", "logs/a.txt",
-                    "out_s1/rows.jsonl", "_intake/x.json", "bt/env_cmp.json", "tmp/a.py", "rec/r.bin"):
+                    "out_s1/rows.jsonl", "_intake/x.json", "tmp/a.py", "rec/r.bin"):
             p = os.path.join(card.code, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
@@ -355,7 +355,7 @@ class IntakeRun(Base):
         with open(exp, encoding="utf-8") as f:
             rows = [ln for ln in f if "\t%s\t" % plan["chain"] in ln]
         self.assertEqual(len(rows), 1)
-        self.assertIn("起链被拒", rows[0])
+        self.assertIn("[refused]", rows[0])
 
     def test_baseline_source_is_the_intake(self):
         card = Card(self.tmp, noise={"enabled": True})
@@ -400,7 +400,7 @@ class Admission(Base):
         with open(exp, encoding="utf-8") as f:
             rows = [ln for ln in f if "\tc1\t" in ln]
         self.assertEqual(len(rows), 1, "the refused attempt is registered once")
-        self.assertIn("起链被拒", rows[0])
+        self.assertIn("[refused]", rows[0])
         self.assertIn("intake", rows[0])
         self.assertFalse(any("boobook_watch.watchdog" in s for s in sent))
 

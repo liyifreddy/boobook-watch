@@ -35,7 +35,7 @@ DEFAULT_INCLUDE = ["*.py", "*.pyx", "*.c", "*.cpp", "*.h", "*.cu", "*.so", "*.sh
                    "*.toml", "*.cfg", "*.ini", "requirements*.txt"]
 # excluded before anything is included: run caches, version-control internals, logs / recordings / outputs / temp
 DEFAULT_EXCLUDE = ["__pycache__/", "*.pyc", "*.pyo", ".pytest_cache/", "*.egg-info/", "build/", ".git/",
-                   "*.log", "runs/", "rec/", "out*/", "tmp/", "logs/", "_intake/", "bt/"]
+                   "*.log", "runs/", "rec/", "out*/", "tmp/", "logs/", "_intake/"]
 
 
 def _sha(text):
@@ -200,7 +200,7 @@ def protocol(cfg):
     """What makes two intake runs the same check: commands, starts, rounds, readout command, tools version."""
     c = icfg(cfg)
     return {"collect_cmd": c.get("collect_cmd"), "readout_cmd": c.get("readout_cmd"), "seeds": list(c.get("seeds") or []),
-            "rounds": int(c.get("rounds", 3)), "pass_min": int(c.get("pass_min", 14)), "tools_version": c.get("tools_version"),
+            "rounds": int(c.get("rounds", 3)), "pass_min": None if c.get("pass_min") is None else int(c["pass_min"]), "tools_version": c.get("tools_version"),
             "gpus": list(c.get("gpus", [0]))}
 
 
@@ -351,6 +351,9 @@ def make_plan(cfg, box, run_id):
     c = protocol(cfg)
     if not c["collect_cmd"] or not c["readout_cmd"] or not c["seeds"]:
         raise ValueError("intake.collect_cmd, intake.readout_cmd and intake.seeds must be set")
+    if c["pass_min"] is None:
+        raise ValueError("intake.pass_min must be set: how many of rounds x len(seeds) starts must pass "
+                         "(there is no default, it depends on your task)")
     rd = os.path.join(cfg["watch_home"], "_intake", "runs", run_id)
     q = _shell_path(rd)
     fill = dict(out=q, run_id=shlex.quote(run_id), seeds=" ".join(shlex.quote(str(s)) for s in c["seeds"]),

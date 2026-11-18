@@ -156,7 +156,7 @@ class UpEntry(Base):
         rows = PT.read_expect(self.expect, self.cfg)
         self.assertEqual([(r["host"], r["chain"]) for r in rows], [("gpu-a", "noowner")],
                          "a refused plan is registered once, so the board shows the attempt")
-        self.assertTrue(rows[0]["note"].startswith("起链被拒"), rows[0])
+        self.assertTrue(rows[0]["note"].startswith("[refused]"), rows[0])
         self.assertIn("owner", rows[0]["note"])
         self.assertEqual(calls, [], "nothing is copied to the machine")
 

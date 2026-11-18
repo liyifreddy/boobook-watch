@@ -1,4 +1,9 @@
-# Relay patrol and the restricted key
+# Relay patrol and the restricted key (advanced)
+
+Only for when your own computer is off at night and the machines are elsewhere; one computer watching itself
+(`local`) or a computer that stays on needs none of this. A forced command cannot expand `~`: set
+`relay.python`, `relay.probe_path` and `relay.allowed_root` to absolute paths on the machines
+(`allowed_root` defaults to the parent of `watch_home`, which is only usable once that is absolute).
 
 1. On the relay machine, create a dedicated key (your choice of name/path); never copy an existing private key there.
 2. `boobook-relay keyline --pub "<the .pub line>"` prints one `authorized_keys` line: `command=` allows only

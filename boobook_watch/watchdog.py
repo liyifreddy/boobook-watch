@@ -449,6 +449,8 @@ class Watchdog:
     def probe(self):
         g = self.cfg["gpu"]
         self.gpu, self.gpu_apps, self.gpu_err = P.gpu_query(g["backend"], g.get("fake_file"))
+        if self.opt["empty_mem_mb"] == "auto" and getattr(self, "empty_base", None) is None and self.gpu:
+            self.empty_base = {x.get("index"): int(x.get("mem_mb") or 0) for x in self.gpu}   # baseline at start
         try:
             self.load = {"loadavg": [round(x, 2) for x in os.getloadavg()], "ncpu": os.cpu_count()}
         except OSError:
@@ -505,7 +507,7 @@ class Watchdog:
         gs = self.mine({})
         if not gs:
             return self.T("card_unknown", gpus=self.gpus)
-        if all(g["util"] < self.opt["idle_util"] and g["mem_mb"] < self.opt["empty_mem_mb"] for g in gs):
+        if all(g["util"] < self.opt["idle_util"] and g["mem_mb"] < self.empty_lim(g) for g in gs):
             return self.T("card_empty", gpus=self.gpus)
         desc = ", ".join("%d%% %dMB" % (g["util"], g["mem_mb"]) for g in gs) or self.T("unreadable")
         return self.T("card_other", gpus=self.gpus, desc=desc)
@@ -526,7 +528,21 @@ class Watchdog:
         if missing:
             return "unknown", "%s %s" % (missing, self.gpu_err or self.T("gpu_missing"))
         gs = [by[i] for i in need]
-        return ("empty" if all(g["mem_mb"] < self.opt["empty_mem_mb"] for g in gs) else "busy"), gs
+        return ("empty" if all(g["mem_mb"] < self.empty_lim(g) for g in gs) else "busy"), gs
+
+    def empty_lim(self, g):
+        """MB below which this GPU counts as empty. "auto": the memory it held when the watchdog started
+        (a desktop, a display server) + empty_auto_margin_mb; fixed per GPU for the chain's whole life."""
+        v = self.opt["empty_mem_mb"]
+        if v != "auto":
+            return v
+        base = getattr(self, "empty_base", None)
+        if base is None:
+            base = self.empty_base = {}
+        i = g.get("index")
+        if i not in base:
+            base[i] = int(g.get("mem_mb") or 0)
+        return base[i] + int(self.cfg["watchdog"].get("empty_auto_margin_mb", 1024))
 
     def card_empty(self, st):
         k, gs = self.gpu_state(st)
@@ -616,6 +632,7 @@ class Watchdog:
             lf.write("\n# %s boobook-watch starts: %s (try %d, %s)\n" % (self.iso(time.time()), cmd, tryno, mode))
             lf.flush()
             env = dict(os.environ, BOOBOOK_CHAIN=self.chain, BOOBOOK_STEP=st["name"],
+                       BOOBOOK_DONE=os.path.expanduser(str(st.get("done") or "")),
                        WATCH_CHAIN=self.chain, WATCH_STEP=st["name"])   # WATCH_* kept for steps written for v1
             if self.deadline.get("no_new_after"):     # a step that runs many episodes checks this file before each one
                 env["BOOBOOK_STOP_NEW"] = os.path.join(self.home, "STOP_NEW")

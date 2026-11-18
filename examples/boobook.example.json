@@ -1,10 +1,11 @@
 {
   "lang": "en",
+  "default_owner": null,
   "display_tz": null,
-  "watch_home": "/data/boobook/watch",
+  "watch_home": "~/boobook/watch",
   "own_users": [],
   "gpu": {"backend": "auto"},
-  "disks": {"/": 1500, "/data": 5000},
+  "disks": {"/": 1500},
   "watchdog": {
     "tick_s": 30, "dedup_s": 1800, "hourly_cap": 20,
     "idle_min": 20, "idle_util": 5, "crash_retries": 3, "crash_rcs": [139, 134, -11, -6, 137],
@@ -25,15 +26,15 @@
   "relay": {
     "ssh_config": null,
     "python": "/usr/bin/python3",
-    "probe_path": "/opt/boobook/probe.py",
-    "allowed_root": "/data/"
+    "probe_path": "/home/you/boobook/probe.py",
+    "allowed_root": "/home/you/boobook/"
   },
-  "up": {"code_dir": "/data/boobook/code"},
+  "up": {"code_dir": "~/boobook/code"},
   "notify": {"sinks": [
     {"type": "webhook", "enabled": false, "url_env": "BOOBOOK_WEBHOOK_URL", "levels": ["⛔"]},
     {"type": "email", "enabled": false, "host": "smtp.example.org", "port": 587, "user": "alerts@example.org",
      "password_env": "BOOBOOK_SMTP_PASSWORD", "from": "alerts@example.org", "to": ["you@example.org"], "levels": ["⛔"]},
     {"type": "wandb", "enabled": false, "project": "boobook-watch", "levels": ["⛔"]},
-    {"type": "file", "enabled": false, "path": "/data/boobook/alerts.jsonl", "levels": ["⛔", "⚠️"]}
+    {"type": "file", "enabled": false, "path": "~/boobook/alerts.jsonl", "levels": ["⛔", "⚠️"]}
   ]}
 }

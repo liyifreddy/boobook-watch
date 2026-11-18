@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "boobook-watch"
+version = "0.1.0"
+description = "Keep unattended GPU job chains moving, and make sure someone knows when they stop."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: Console",
+]
+
+[project.optional-dependencies]
+tzdata = ["tzdata"]
+
+[project.scripts]
+boobook = "boobook_watch.cli:main"
+boobook-init = "boobook_watch.cli:init"
+boobook-doctor = "boobook_watch.cli:doctor"
+boobook-up = "boobook_watch.cli:up"
+boobook-patrol = "boobook_watch.cli:patrol"
+boobook-box = "boobook_watch.cli:box"
+boobook-board = "boobook_watch.cli:board"
+boobook-intake = "boobook_watch.cli:intake"
+boobook-relay = "boobook_watch.cli:relay"
+boobook-snapshot = "boobook_watch.cli:snapshot"
+boobook-done = "boobook_watch.cli:done"
+boobook-steward = "boobook_watch.cli:steward"
+boobook-release = "boobook_watch.cli:release"
+boobook-external = "boobook_watch.cli:external"
+
+[tool.setuptools]
+packages = ["boobook_watch"]

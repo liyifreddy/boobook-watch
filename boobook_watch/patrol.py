@@ -127,11 +127,12 @@ def conn_kind(text):
 def probe_cmd(cfg, host, homes, mode):
     pc = cfg["patrol"]
     ssh = list(pc["ssh"])
-    if mode == "relay":
+    local = host in (pc.get("local_hosts") or ["local"])
+    if mode == "relay" and not local:
         if cfg["relay"].get("ssh_config"):
             ssh += ["-F", cfg["relay"]["ssh_config"]]
         return ssh + [host, "probe"] + list(homes)
-    args = [pc["remote_python"], "-", "--cpu-sample", str(pc["cpu_sample_s"]),
+    args = [sys.executable if local else pc["remote_python"], "-", "--cpu-sample", str(pc["cpu_sample_s"]),
             "--gpu-backend", cfg["gpu"]["backend"]]
     for d, lim in cfg["disks"].items():
         args += ["--disk", "%s=%d" % (d, int(lim))]
@@ -143,11 +144,15 @@ def probe_cmd(cfg, host, homes, mode):
         args += ["--rate"]
     if pc.get("cvd_check"):
         args += ["--cvd"]
+    if local:                       # this computer: the same probe, read from stdin, without ssh
+        return args + list(homes)
     return ssh + [host] + args + list(homes)
 
 
 def probe_host(cfg, host, homes, mode="stdin", runner=subprocess.run):
     """-> (data, err_text, conn_kind)."""
+    if host in (cfg["patrol"].get("local_hosts") or ["local"]):
+        mode = "stdin"
     cmd = probe_cmd(cfg, host, homes, mode)
     timeout = int(cfg["patrol"]["timeout_s"])
     try:
@@ -187,6 +192,8 @@ def judge_host(host, data, err, expects, cfg, kind=None):
     dtxt = ", ".join(T("p_disk_item", path=d, free=v["free_mb"] / 1024) if v.get("free_mb") is not None
                      else T("p_disk_item_bad", path=d) for d, v in data.get("disk", {}).items())
     para.append(T("p_host_line", host=host, now=hm(now), gpu=gtxt, disk=dtxt))
+    if data.get("apps_visible") is False:
+        para.append(T("p_apps_hidden", host=host))
     cz = data.get("clock_zone") or {}
     if cfg.get("display_tz") and cz.get("offset_s") is not None and C.to_dt(now, cfg).utcoffset().total_seconds() != cz["offset_s"]:
         para.append(T("p_clock_zone", name=cz.get("name"), off=cz["offset_s"] / 3600, tz=cfg["display_tz"]))

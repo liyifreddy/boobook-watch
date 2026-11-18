@@ -64,7 +64,7 @@ def main():
         check(not SENT, "被拒之后没有 ssh / scp 发出")
         rs = [r for r in rows(cfg) if r["chain"] == "st_refused_rel"]
         check(len(rs) == 1, "expect.tsv 里多了一行登记（共 %d 行）" % len(rs))
-        check(rs[0]["note"].startswith("起链被拒："), "note 以「起链被拒：」开头：%s" % rs[0]["note"])
+        check(rs[0]["note"].startswith("[refused]"), "note 以「起链被拒：」开头：%s" % rs[0]["note"])
         check("第 1 步" in rs[0]["note"], "note 说清是第 1 步：%s" % rs[0]["note"])
         check("绝对路径" in rs[0]["note"], "note 说清原因是相对路径：%s" % rs[0]["note"])
         check("⛔" in err, "stderr 也说了原因：%s" % err.strip().splitlines()[0])
@@ -91,7 +91,7 @@ def main():
                     ' "steps": [{"name": "s1", "cmd": "true", "done": "%s/s1.DONE"}]}' % tmp)
         rc, err = call(tmp, cfg, plan, runner=no_ssh)   # reaches the runner, which fails like an unreachable card
         rs = [r for r in rows(cfg) if r["chain"] == "st_good"]
-        check(len(rs) == 1 and rs[0]["note"].startswith("boobook-up"), "合规矩的计划先登记正常行：%s" % (rs[0] if rs else "-"))
+        check(len(rs) == 1 and rs[0]["note"].startswith("boobook up"), "合规矩的计划先登记正常行：%s" % (rs[0] if rs else "-"))
         check(rc == 2 and SENT, "合法的计划才会走到 ssh/scp（这里 ssh 故意失败）")
 
         # e) the same chain is refused, then fixed and started: the row is corrected in place, not duplicated,
@@ -102,7 +102,7 @@ def main():
                     ' "steps": [{"name": "s1", "cmd": "true", "done": "out/s1.DONE"}]}')
         rc, _ = call(tmp, cfg, plan_bad)
         before = [dict(r) for r in rows(cfg)]
-        check(rc == 2 and [r for r in before if r["chain"] == "st_later"][0]["note"].startswith("起链被拒："),
+        check(rc == 2 and [r for r in before if r["chain"] == "st_later"][0]["note"].startswith("[refused]"),
               "先被拒：expect 里是一行「起链被拒」")
         plan_ok = os.path.join(tmp, "later_ok.json")
         with open(plan_ok, "w", encoding="utf-8") as f:
@@ -113,7 +113,7 @@ def main():
         later = [r for r in after if r["chain"] == "st_later"]
         check(rc == 0, "改好之后起链成功（rc 0）")
         check(len(later) == 1, "仍然只有一行（%d 行）" % len(later))
-        check(not later[0]["note"].startswith("起链被拒"), "note 不再是被拒：%s" % later[0]["note"])
+        check(not later[0]["note"].startswith("[refused]"), "note 不再是被拒：%s" % later[0]["note"])
         check("已更正" in later[0]["note"], "note 写明此前的拒绝已更正：%s" % later[0]["note"])
         check(later[0]["owner"] == "selftest2", "owner 跟着新计划更正了：%s" % later[0]["owner"])
         check(later[0]["plan_end"], "plan_end 也写上了：%s" % later[0]["plan_end"])

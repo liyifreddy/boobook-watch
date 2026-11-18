@@ -7,7 +7,7 @@ Keep unattended GPU job chains moving overnight, and make sure someone knows whe
 
 boobook-watch is for small teams that rent GPU machines and run multi-step jobs (generate → train →
 evaluate) while nobody is watching. Its one goal: **a machine must never sit idle and billed without anyone
-knowing.** It is pure Python standard library on the GPU machine (copy a directory, no `pip install`), it
+knowing.** It is pure Python standard library (`pip install` adds nothing else; on a GPU machine `boobook up` copies the package), it
 pushes nothing by default, and it never needs a service to be reachable.
 
 It grew out of a multi-week project in which dozens of rented GPU machines ran evaluation and
@@ -49,14 +49,14 @@ data-generation chains around the clock; the rules below about leftover processe
 
 | Shape | Entry point | Where it runs |
 |---|---|---|
-| First config | `bin/boobook-init [boobook.json]` | your computer (fills `display_tz` from it) |
-| Watchdog | `bin/boobook-box [--config C] start PLAN.json` | GPU machine (Linux) |
-| Start + register in one go | `bin/boobook-up HOST PLAN.json` | your computer |
-| Patrol | `bin/boobook-patrol` | your computer (Linux / WSL / macOS) |
-| Relay patrol | `bin/boobook-relay round` (cron) | an always-on small machine |
-| Board | `patrol_out/board.md`, `bin/boobook-board FILE [--timeline]` | anywhere |
-| Snapshot | `bin/boobook-snapshot --out RUN/machine.json` | GPU machine |
-| Card intake | `bin/boobook-intake` | your computer → GPU machine |
+| First config | `boobook init [DIR]` (wizard), `boobook doctor` | your computer (fills `display_tz` from it) |
+| Watchdog | `boobook box [--config C] start PLAN.json` | GPU machine (Linux) |
+| Start + register in one go | `boobook up HOST PLAN.json` (`HOST` = `local` for this computer) | your computer |
+| Patrol | `boobook patrol` | your computer (Linux / WSL / macOS) |
+| Relay patrol | `boobook relay round` (cron) | an always-on small machine |
+| Board | `patrol_out/board.md`, `boobook board FILE [--timeline]` | anywhere |
+| Snapshot | `boobook snapshot --out RUN/machine.json` | GPU machine |
+| Card intake | `boobook intake` | your computer → GPU machine |
 | Wait for a chain's end | `scripts/chain_done.sh WATCH_HOME CHAIN` | GPU machine |
 
 **Keep your deployment apart from this code.** Your `boobook.json`, the expect file (what should be running),
@@ -64,50 +64,32 @@ the hosts list and the patrol output hold real machine names: put them in a dire
 `--config` at it. `examples/` holds the same files with made-up names; the privacy test
 (`tests/test_privacy_scan.py`) scans this tree and must stay green.
 
-## Quick start
+## Five-minute start (one Linux GPU machine, no ssh)
 
 ```bash
-bin/boobook-init ~/boobook-deploy/boobook.json     # writes it from examples/boobook.example.json with this computer's
-                                                   # time zone (never overwrites); then edit watch_home, disks, hosts file, lang
-bin/boobook-up --config ~/boobook-deploy/boobook.json gpu-a examples/plans/basic.json
-bin/boobook-patrol --config ~/boobook-deploy/boobook.json; echo "exit $?"
-cat patrol_out/board.md
-# on the machine, after handling an alert:
-bin/boobook-box ack --chain basic_two_steps --by alice --note "re-ran s2"
+pip install .                             # in this directory; Python ≥ 3.9, nothing else is installed
+boobook init                              # detects GPU, disks and time zone, asks ≤ 4 questions,
+                                          # writes ~/boobook-deploy/ with a config and a two-step demo plan
+boobook up local ~/boobook-deploy/plans/hello.json   # starts the watchdog and registers the chain as expected
+boobook patrol                            # reads the machine and writes the board; exit 0 / 1 / 2
+cat ~/boobook-deploy/patrol_out/board.md  # the chain while it runs, then ALL_DONE after about two minutes
 ```
-Host aliases come from your own ssh config; the tool stores no addresses, ports or keys.
 
-## Try it on one computer
+What you just saw: the watchdog ran step 1, waited for its *done flag*, checked the GPU was empty, ran step 2,
+and wrote `ALL_DONE`. Now break it on purpose — `boobook box stop --chain hello`, or delete a done flag and
+start again — and run the patrol: the board says what happened and what you must do.
+`boobook doctor` says what works on this computer (WSL and containers cannot list GPU processes).
 
-No second machine and no ssh: one Linux (or WSL2) computer with an NVIDIA GPU, and a `python3` with PyTorch +
-CUDA for the demo load `examples/local/gpu_load.py` (boobook-watch itself needs only the standard library).
+**Your own jobs:** copy `plans/hello.json`, put your commands in `cmd`, and end each one with
+`&& touch "$BOOBOOK_DONE"` (exit code 0 alone does not count as done).
+**More machines:** add their ssh aliases (the `Host` names of your own `~/.ssh/config`; the tool stores no
+addresses, ports or keys) to `~/boobook-deploy/hosts.tsv` and use `boobook up <alias> PLAN`.
+**Your computer sleeps at night:** see `docs/relay.md` (advanced).
+Every command is `boobook <command>`; the older `boobook-<command>` names still work.
 
-```bash
-mkdir -p ~/boobook-try/out && cp examples/local/* ~/boobook-try/
-printf 'localhost\tyes\tthis computer\n' > ~/boobook-try/hosts.tsv
-C=~/boobook-try/boobook.local.json
-bin/boobook-box --config $C start ~/boobook-try/two_steps_gpu.json   # returns once the watchdog has registered
-bin/boobook-box --config $C show --chain try_two_steps
-bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
-until scripts/chain_done.sh ~/boobook-try/watch try_two_steps; do sleep 10; done
-bin/boobook-box --config $C start ~/boobook-try/idle_and_leftover.json
-until scripts/chain_done.sh ~/boobook-try/watch try_idle_and_leftover; do sleep 10; done
-bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
-```
-What you should see, in `~/boobook-try/watch/<chain>/events.log` and on the board:
-- `try_two_steps`: s1 holds 2 GB for 90 s (`status.json` shows the card's utilisation and memory), s2 follows,
-  `ALL_DONE`, and a ⚠️ "chain finished; GPU is empty now".
-- `try_idle_and_leftover`: s1 leaves a child behind that ignores SIGTERM → ⛔ `step_residue` "… SIGKILL for 1",
-  s2 still starts; s2 holds the GPU but computes nothing → after 2 min ⚠️ idle stop, the fallback runs, `ALL_DONE`
-  with "fallback used".
+## Try the failure cases on one computer
 
-Notes. `patrol.ssh` in `boobook.local.json` is `sh -c 'shift; exec "$@"'`: it drops the host name and runs the
-probe on this computer, so this exercises the probe, the judgement and the board but not ssh. `display_tz` is
-left empty: this computer's zone is used and the watchdog says so once. A GPU that also drives a desktop holds
-1–2 GB and shows short utilisation spikes, so this config raises `empty_mem_mb` to 2500 and `idle_util` to 25;
-on headless rented machines keep the defaults. Under WSL `nvidia-smi` cannot list GPU processes: snapshots show
-no GPU processes and the noise floor cannot see other people's processes (see CHANGELOG, known issues).
-Checked with 0.1.0 on WSL2 with one RTX 4060 Laptop GPU (8 GB).
+A leftover process, an idle step, a fallback: `docs/try-local.md`.
 
 ## Configuration
 
@@ -115,7 +97,7 @@ One JSON file (`docs/config.md`); plan format in `docs/plan-schema.md`. Messages
 Noise floor and free-card table: `docs/noise.md`.
 Optional, off by default: deadlines, marker-driven release, outside jobs resumed once, extra patrol checks (`docs/config.md`, "Optional: deadlines, release, outside jobs, patrol checks").
 
-**Time:** you choose one IANA zone (`display_tz`; `boobook-init` fills in your computer's). Every machine shows
+**Time:** you choose one IANA zone (`display_tz`; `boobook init` fills in your computer's). Every machine shows
 and reads times in it: `boobook-up` copies it to the machine, times without an offset (`plan_end: "08:30"`) are
 read in it and stored once as an absolute time, files store epoch seconds or ISO 8601 with offset, and a machine
 whose clock runs in another zone says so once in its events.
@@ -126,31 +108,11 @@ Default: files only (`events.log`, `status.json`, the board). Optional sinks, al
 after de-duplication: file, e-mail, wandb, webhook (`docs/notify/`). Why we default to not pushing:
 `docs/design.md`, "Alerts".
 
-## Operating it: what the long run taught
+## Operating it
 
 How a chain is hung, handed over and watched: `docs/how-it-works.md`. Operating rules: `docs/operating.md`. `boobook-done` and the optional agent steward: `docs/operating.md`, `docs/steward.md`.
 
-The tool watches chains. A fleet also needs a few habits around it:
-
-1. **Watch the sessions, not only the chains.** Agents or people that start work on a machine should leave
-   marker files there (`<name>_DONE`, `STOP_<name>`) and a hard-stop guard (stop new episodes at time X, kill at
-   time Y, write a deadline log). Whoever decides about the machine reads those markers, not the process table.
-2. **Let markers, not memory, drive shutdown.** A small loop on the machine releases it only when it sees
-   `RELEASE_READY`, and that marker is written only after the backup has been verified and no new file appeared
-   after it. "It can be shut down" said in chat does not count.
-3. **Read every card on a schedule.** Besides the patrol, a periodic per-card readout (GPUs above 5 % utilisation,
-   free disk, number of sessions / processes) turned into a list of idle cards is what keeps a fleet busy: idle
-   cards get work at once.
-4. **Stop the watchers before the machine.** Do not put checks or re-checks on a machine about to be released,
-   and when you pause something (an upload, an API), pause the timers and marker-waiting scripts that would do it
-   too.
-5. **Clean your own background loops at the end of the day.** A one-off `until ssh host test -e FLAG; do sleep 30; done`
-   keeps polling long after the machine is gone. List and stop every background loop on your computer that still
-   points at released machines.
-
-**Boundary you cannot fix on the machine:** if the provider stops the machine (billing, maintenance), the
-watchdog on it dies with it and can report nothing. Only the patrol from your computer or the relay notices
-("cannot connect"). Keep one of them running; do not rely on machines watching each other.
+Five habits the long run taught, and the one boundary no tool on the machine can fix: `docs/operating.md`.
 
 ## Tests
 

@@ -7,8 +7,9 @@
 1. append one row to the expect file FIRST (plan end resolved to an absolute time with offset), so that if
    anything below fails the patrol still reports "should be running but is not". A plan that is refused
    (no owner, no first episode, a step missing name / cmd / done, a relative done path) also gets one row,
-   note "起链被拒：<why>", so the board shows why nothing is running; the row of a chain that later does
-   start is corrected in place ("… 起了（此前被拒，已更正）"). The done flag's directory is NOT looked at
+   note "[refused] <why>", so the board shows why nothing is running; the row of a chain that later does
+   start is corrected in place ("[started] … (refused before, corrected)"). The bracketed marker is what
+   the code reads; the words after it come from i18n. The done flag's directory is NOT looked at
    here — these paths belong to the other machine; that check runs there, in `start`;
 2. copy the boobook_watch package, the plan and a machine config to HOST:<up.code_dir> (scp -r, through your
    ssh config). The machine config holds only what the watchdog reads (time zone, watch_home, disks,
@@ -17,7 +18,9 @@
 3. `boobook-box --config <that file> start` there: it returns 0 only after the watchdog has registered.
 With intake.require_intake on (or for the intake plan boobook-intake makes) the order is copy -> ask the card
 whether this plan may start (`boobook_watch.intake check`) -> register -> start; a refusal there starts
-nothing and, like every other refusal, leaves one "起链被拒：<why>" row in the expect file.
+nothing and, like every other refusal, leaves one "[refused] <why>" row in the expect file.
+HOST "local" (or any name in patrol.local_hosts) means this computer: no ssh, no copy of the package; the plan
+and the machine config are still written to <up.code_dir>/plans/ so both modes leave the same files.
 If the chain already has a row in the expect file, no row is added. Pushes nothing.
 """
 from __future__ import annotations
@@ -40,6 +43,19 @@ from . import first_episode as FE  # noqa: E402
 from . import intake as IN         # noqa: E402
 from . import patrol as PT         # noqa: E402
 from . import watchdog as W        # noqa: E402
+from .i18n import t                # noqa: E402
+
+REFUSED, STARTED = "[refused]", "[started]"     # machine-read markers at the start of an expect note
+
+
+def is_refused_note(note):
+    """A row written by refuse(). The old v1 rows started with the Chinese words; they are still recognised."""
+    n = str(note or "")
+    return n.startswith(REFUSED) or n.startswith("\u8d77\u94fe\u88ab\u62d2")
+
+
+def is_local(cfg, host):
+    return host in (cfg["patrol"].get("local_hosts") or ["local"])
 
 
 def add_expect(cfg, host, chain, home, plan_end, owner, note):
@@ -106,17 +122,18 @@ def refuse(cfg, host, chain, why, home=""):
     (otherwise the only sign is an empty card, and nobody knows a chain was meant to run). The row of a
     chain that already has one is rewritten with the newest reason instead of piling up rows."""
     print("⛔ %s: %s" % (chain, why), file=sys.stderr)
+    note = REFUSED + " " + t(cfg, "exp_refused", why=why)
     try:
-        state = add_expect(cfg, host, chain, home, "", "", "起链被拒：" + why)
+        state = add_expect(cfg, host, chain, home, "", "", note)
         if state == "exists":
-            state = update_expect(cfg, host, chain, note="起链被拒：" + why)
+            state = update_expect(cfg, host, chain, note=note)
     except OSError as e:
-        print("   also could not write the expect row (%s)" % e, file=sys.stderr)
+        print(t(cfg, "up_expect_write_fail", err=e), file=sys.stderr)
         return 2
     if state in ("added", "updated"):
-        print("   expect: %s %s records the reason (起链被拒)" % (host, chain), file=sys.stderr)
+        print(t(cfg, "up_expect_refused", host=host, chain=chain), file=sys.stderr)
     else:
-        print("   expect: %s %s could not be registered" % (host, chain), file=sys.stderr)
+        print(t(cfg, "up_expect_unregistered", host=host, chain=chain), file=sys.stderr)
     return 2
 
 
@@ -140,7 +157,37 @@ def _paths(chain):
     return "plans/%s.json" % chain, "plans/%s.config.json" % chain
 
 
+def copy_local(a, cfg, plan):
+    """local: nothing to send; plan and machine config go to <code_dir>/plans/ like on a remote machine."""
+    code = os.path.expanduser(cfg["up"]["code_dir"])
+    plan_rel, cfg_rel = _paths(plan["chain"])
+    try:
+        os.makedirs(os.path.join(code, "plans"), exist_ok=True)
+        with open(os.path.join(code, cfg_rel), "w", encoding="utf-8") as f:
+            json.dump(C.remote_config(cfg, plan), f, ensure_ascii=False, indent=1)
+        with open(a.plan, encoding="utf-8") as src, open(os.path.join(code, plan_rel), "w", encoding="utf-8") as f:
+            f.write(src.read())
+    except OSError as e:
+        print(t(cfg, "up_copy_fail", host=a.host, err=e), file=sys.stderr)
+        return 2
+    return 0
+
+
+def host_cmd(cfg, host, module, args):
+    """-> (argv, kwargs) that run `python -m boobook_watch.<module> args...` inside up.code_dir on HOST."""
+    code = cfg["up"]["code_dir"]
+    if is_local(cfg, host):
+        pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = dict(os.environ, PYTHONPATH=pkg_parent + os.pathsep + os.environ.get("PYTHONPATH", ""))
+        return [sys.executable, "-m", "boobook_watch." + module] + list(args), {"cwd": os.path.expanduser(code), "env": env}
+    q = shlex.quote
+    return list(cfg["patrol"]["ssh"]) + [host, "cd %s && %s -m boobook_watch.%s %s" % (
+        remote_dir(code), cfg["patrol"]["remote_python"], module, " ".join(q(x) for x in args))], {}
+
+
 def copy(a, cfg, plan, runner):
+    if is_local(cfg, a.host):
+        return copy_local(a, cfg, plan)
     chain = plan["chain"]
     code = cfg["up"]["code_dir"]
     ssh = list(cfg["patrol"]["ssh"])
@@ -158,8 +205,7 @@ def copy(a, cfg, plan, runner):
             runner(scp + [a.plan, "%s:%s/%s" % (a.host, scp_dir(code), plan_rel)], check=True)
             runner(scp + [cfg_local, "%s:%s/%s" % (a.host, scp_dir(code), cfg_rel)], check=True)
     except (subprocess.CalledProcessError, OSError) as e:
-        print("⛔ copying to %s failed (%s); the expect row stays, so the patrol will report the chain as missing" % (a.host, e),
-              file=sys.stderr)
+        print(t(cfg, "up_copy_fail", host=a.host, err=e), file=sys.stderr)
         return 2
     return 0
 
@@ -170,10 +216,8 @@ def copy_and_check(a, cfg, plan, runner):
     if copy(a, cfg, plan, runner):
         return 2
     plan_rel, cfg_rel = _paths(chain)
-    q = shlex.quote
-    r = runner(list(cfg["patrol"]["ssh"]) + [a.host, "cd %s && %s -m boobook_watch.intake --config %s check %s" % (
-        remote_dir(cfg["up"]["code_dir"]), cfg["patrol"]["remote_python"], q(cfg_rel), q(plan_rel))],
-        capture_output=True, text=True)
+    argv, kw = host_cmd(cfg, a.host, "intake", ["--config", cfg_rel, "check", plan_rel])
+    r = runner(argv, capture_output=True, text=True, **kw)
     if r.returncode != 0:
         said = ((r.stdout or "") + (r.stderr or "")).strip()
         if said:
@@ -186,17 +230,13 @@ def copy_and_check(a, cfg, plan, runner):
 
 def start(a, cfg, plan, runner):
     chain = plan["chain"]
-    code = cfg["up"]["code_dir"]
-    ssh = list(cfg["patrol"]["ssh"])
-    q = shlex.quote
     plan_rel, cfg_rel = _paths(chain)
-    r = runner(ssh + [a.host, "cd %s && %s -m boobook_watch.watchdog --config %s start %s" % (
-        remote_dir(code), cfg["patrol"]["remote_python"], q(cfg_rel), q(plan_rel))], capture_output=True, text=True)
+    argv, kw = host_cmd(cfg, a.host, "watchdog", ["--config", cfg_rel, "start", plan_rel])
+    r = runner(argv, capture_output=True, text=True, **kw)
     print(r.stdout, end="")
     if r.returncode != 0 or r.stdout.lstrip().startswith("⛔"):
         print(r.stderr, end="", file=sys.stderr)
-        print("⛔ start on %s failed (rc %s); the expect row stays, so the patrol will report the chain as missing"
-              % (a.host, r.returncode), file=sys.stderr)
+        print(t(cfg, "up_start_fail", host=a.host, rc=r.returncode), file=sys.stderr)
         return 2
     return 0
 
@@ -210,6 +250,11 @@ def main(argv=None, runner=subprocess.run):
     cfg = C.load(a.config)
     with open(a.plan, encoding="utf-8") as f:
         plan = json.load(f)
+    if not (plan.get("owner") or "").strip() and (cfg.get("default_owner") or "").strip():
+        plan["owner"] = cfg["default_owner"].strip()     # used for the expect row; the plan file itself is not changed
+    if is_local(cfg, a.host) and not sys.platform.startswith("linux"):
+        print(t(cfg, "up_local_linux_only", platform=sys.platform), file=sys.stderr)
+        return 2
     chain = plan.get("chain") or ""
     if not chain:
         print("⛔ the plan has no chain name", file=sys.stderr)
@@ -223,7 +268,8 @@ def main(argv=None, runner=subprocess.run):
         return refuse(cfg, a.host, chain, why, home)
     if not (plan.get("owner") or "").strip():
         return refuse(cfg, a.host, chain, "the plan has no owner. The board says who to wake by this field; a chain "
-                      "without one is a chain nobody is told about when it fails. Add \"owner\": \"<session name>\".",
+                      "without one is a chain nobody is told about when it fails. Add \"owner\": \"<your name>\" "
+                      "(or default_owner in the config).",
                       home)
     try:
         plan_end = C.absolute_time(plan.get("plan_end"), dict(cfg, display_tz=C.zone_name(cfg)))
@@ -241,9 +287,9 @@ def main(argv=None, runner=subprocess.run):
             return r
 
     # 1. register as expected before anything can fail
-    note = "boobook-up " + C.hm(time.time(), cfg)
+    note = "boobook up " + C.hm(time.time(), cfg)
     if add_expect(cfg, a.host, chain, home, plan_end, plan.get("owner") or "", note) == "added":
-        print("expect: added %s %s (plan end %s)" % (a.host, chain, plan_end or "-"))
+        print(t(cfg, "up_expect_added", host=a.host, chain=chain, plan_end=plan_end or "-"))
 
     # 2. copy package, plan and the machine config
     if not early:
@@ -257,13 +303,13 @@ def main(argv=None, runner=subprocess.run):
     # the chain is running: a row left by an earlier refusal (or an older plan_end / owner) is corrected here
     row = next((x for x in PT.read_expect(cfg["patrol"]["expect_file"], cfg)
                 if x["host"] == a.host and x["chain"] == chain), None)
-    fresh = "boobook-up " + C.hm(time.time(), cfg) + " 起了"
+    fresh = STARTED + " " + t(cfg, "exp_started", when=C.hm(time.time(), cfg))
     if row is None:
         add_expect(cfg, a.host, chain, home, plan_end, plan.get("owner") or "", fresh)
-    elif str(row.get("note") or "").startswith("起链被拒"):
+    elif is_refused_note(row.get("note")):
         update_expect(cfg, a.host, chain, home=home, plan_end=plan_end, owner=plan.get("owner") or "",
-                      note=fresh + "（此前被拒，已更正）")
-        print("expect: %s %s 的「起链被拒」一行更正为已起" % (a.host, chain))
+                      note=fresh + " " + t(cfg, "exp_corrected"))
+        print(t(cfg, "up_expect_corrected", host=a.host, chain=chain))
     else:                           # a normal row: refresh only what went stale (plan_end / owner / home), keep its note
         upd = {k: v for k, v in (("home", home), ("plan_end", plan_end), ("owner", plan.get("owner") or ""))
                if str(row.get(k) or "") != str(v or "")}

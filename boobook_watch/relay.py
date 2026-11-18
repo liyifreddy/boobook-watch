@@ -66,6 +66,10 @@ def key_line(pub, cfg):
     if not pub.startswith(("ssh-ed25519 ", "ecdsa-sha2-")) or "\n" in pub:
         raise ValueError("expected one public key line (ssh-ed25519 / ecdsa)")
     r = cfg["relay"]
+    for k in ("python", "probe_path", "allowed_root"):
+        if not str(r.get(k) or "").startswith("/"):
+            raise ValueError("relay.%s must be an absolute path on the machine (got %r); a forced command cannot "
+                             "expand ~ — write e.g. /home/<user>/boobook/probe.py" % (k, r.get(k)))
     cmd = forced_command(r["python"], r["probe_path"], r["allowed_root"])
     if "\\" in cmd:
         raise ValueError("no backslashes allowed in the command")

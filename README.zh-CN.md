@@ -31,65 +31,38 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 你的 `boobook.json`、expect 表（应该在跑什么）、机器清单、巡查输出里都是真机器名：放在你自己的目录里，用
 `--config` 指过去。`examples/` 里是同样的文件、用的是编的名字；`tests/test_privacy_scan.py` 会扫整个仓，必须一直是绿的。
 
-## 上手
+## 5 分钟上手（一台 Linux GPU 机器，不用 ssh）
 
 ```bash
-bin/boobook-init ~/boobook-deploy/boobook.json     # 照 examples/boobook.example.json 写一份、填上本机时区（已有的文件不覆盖）；
-                                                   # 再改 watch_home、disks、机器清单、lang
-bin/boobook-up --config ~/boobook-deploy/boobook.json gpu-a examples/plans/basic.json
-bin/boobook-patrol --config ~/boobook-deploy/boobook.json; echo "exit $?"
-cat patrol_out/board.md
+pip install .                             # 在本目录里；Python ≥ 3.9，不装别的包
+boobook init                              # 探测 GPU、盘、时区，最多问 4 个问题，
+                                          # 生成 ~/boobook-deploy/：配置 + 一条两步的示例链
+boobook up local ~/boobook-deploy/plans/hello.json   # 起看门狗，同时登记「这条链应该在跑」
+boobook patrol                            # 读机器、出板子；退出码 0 / 1 / 2
+cat ~/boobook-deploy/patrol_out/board.md  # 跑着时能看到这条链，大约两分钟后显示 ALL_DONE
 ```
+
+刚才发生了什么：看门狗跑完第 1 步，等它写出完成标志，核过卡空了，再跑第 2 步，最后写 `ALL_DONE`。
+然后故意弄坏它：`boobook box stop --chain hello`，或者删掉一个完成标志再起一次，再跑巡查，板子会写出出了什么事、要你做什么。
+`boobook doctor` 列出这台电脑上什么能用（WSL 和容器里列不出 GPU 进程）。
+
+**换成自己的活**：拷一份 `plans/hello.json`，把命令写进 `cmd`，每条命令末尾加 `&& touch "$BOOBOOK_DONE"`（光是退出码 0 不算做完）。
+**多台机器**：把 ssh 别名（你自己 `~/.ssh/config` 里的 `Host`；本工具不存地址、端口、钥匙）加进 `~/boobook-deploy/hosts.tsv`，用 `boobook up <别名> 计划`。
+**夜里自己电脑要关机**：看 `docs/relay.md`（进阶）。
+命令都是 `boobook <子命令>`；原来的 `boobook-<子命令>` 照样能用。
 配置见 `docs/config.md`，计划格式见 `docs/plan-schema.md`；消息可选中文（`lang: "zh"`）。
 底噪和空卡表见 `docs/noise.md`。
 可选、默认关：截止守护、按标记释放、链外任务续一次、巡查附加检查（`docs/config.md`「Optional: deadlines, release, outside jobs, patrol checks」一节）。
 
-## 在本机试一试
+## 在本机试各种出错
 
-不要第二台机器、不要 ssh：一台带 NVIDIA 卡的 Linux（或 WSL2），外加一个装了 PyTorch + CUDA 的 `python3`
-（只有演示负载 `examples/local/gpu_load.py` 要它；boobook-watch 本身只用标准库）。
+留残进程、空转自停、退路：`docs/try-local.md`（英文）。
 
-```bash
-mkdir -p ~/boobook-try/out && cp examples/local/* ~/boobook-try/
-printf 'localhost\tyes\tthis computer\n' > ~/boobook-try/hosts.tsv
-C=~/boobook-try/boobook.local.json
-bin/boobook-box --config $C start ~/boobook-try/two_steps_gpu.json   # 看门狗登记好才返回
-bin/boobook-box --config $C show --chain try_two_steps
-bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
-until scripts/chain_done.sh ~/boobook-try/watch try_two_steps; do sleep 10; done
-bin/boobook-box --config $C start ~/boobook-try/idle_and_leftover.json
-until scripts/chain_done.sh ~/boobook-try/watch try_idle_and_leftover; do sleep 10; done
-bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
-```
-应该看到（`~/boobook-try/watch/<链>/events.log` 和板子上）：
-- `try_two_steps`：s1 占 2 GB 跑 90 s（`status.json` 里有卡的利用率和显存），s2 接着跑，`ALL_DONE`，
-  一条 ⚠️「链跑完了，卡空着」。
-- `try_idle_and_leftover`：s1 留下一个不理 SIGTERM 的子进程 → ⛔ `step_residue`「… SIGKILL for 1」，s2 照起；
-  s2 占着卡不干活 → 2 分钟后 ⚠️ 空转自停、跑退路，`ALL_DONE`，写明用了退路。
-
-说明：`boobook.local.json` 里的 `patrol.ssh` 是 `sh -c 'shift; exec "$@"'`，扔掉主机名、在本机跑探针，所以测到的是
-探针、判定和板子，不是 ssh。`display_tz` 留空：用本机时区，看门狗会提一句。同时驱动桌面的卡本来就占 1–2 GB、
-利用率时不时跳一下，所以这份配置把 `empty_mem_mb` 调到 2500、`idle_util` 调到 25；租来的无桌面机器用缺省值。
-WSL 下 `nvidia-smi` 列不出 GPU 进程：快照里没有 GPU 进程，算力底噪也看不见别人的进程（见 CHANGELOG 已知问题）。
-在 WSL2 + 一张 RTX 4060 Laptop（8 GB）上用 0.1.0 走过一遍。
-
-## 怎么用它：长跑里学到的五条
+## 怎么用它
 
 一条链怎么挂、怎么接力、谁盯谁：`docs/how-it-works.md`；运行手册：`docs/operating.md`；判链结束 `boobook-done` 和可选的 agent 值守：`docs/steward.md`（中文值守准则例子 `examples/steward_guide.zh.md`）。
 
-1. **「会话」也要看门，不只看链。** 在机器上起活的 agent 或人，在机器上留标记文件（`<名字>_DONE`、`STOP_<名字>`）
-   和一个硬停守护（到点停新集、到点硬停、写截止日志）。决定这台机器的人读标记，不读进程表。
-2. **关机由标记驱动，不由人记。** 机器上一个小循环只认 `RELEASE_READY` 才释放自己；这个标记只在备份核过、
-   而且标记之后没有新文件时才写。聊天里一句「可以关了」不算。
-3. **定时逐卡实读。** 巡查之外，定时读每张卡（利用率 > 5% 的卡数、盘剩余、会话 / 进程数），出一张空卡表，
-   空着的立刻派活。
-4. **要关的机器，先停看门的东西。** 核对 / 回核不放在马上要关的机器上；暂停某类调用（上传、某个 API）时，
-   定时脚本和等标记的自动脚本要一起停。
-5. **收工清本机的后台轮询。** 一次性的 `until ssh host test -e FLAG; do sleep 30; done` 在机器释放后会一直空转。
-   收工时列出本机还指向已释放机器的后台循环，停掉。
-
-**机器上解决不了的边界：** 平台因欠费或维护停机时，机器上的看门狗跟着一起死，什么也报不出来。只有本机巡查或跳板巡查
-能发现（「连不上」）。至少留一个在跑；不要指望机器之间互相看。
+长跑里学到的五条做法，和机器上解决不了的那条边界：`docs/operating.md`（英文）。
 
 ## 测试
 

@@ -1,19 +1,25 @@
 # Configuration
 
-One JSON file; start from `examples/boobook.example.json`. Lookup: `--config PATH` → plan `"config"` →
-`$BOOBOOK_CONFIG` → built-in defaults (`boobook_watch/config.py`, every key commented there).
+One JSON file; `boobook init` writes one (or start from `examples/boobook.example.json`). Lookup: `--config PATH`
+→ plan `"config"` → `$BOOBOOK_CONFIG` → `./boobook.json` → `~/.config/boobook/config.json` (`boobook init` links it
+to the config it writes, when nothing is there yet) → built-in defaults (`boobook_watch/config.py`, every key
+commented there).
 Relative paths in `patrol.hosts_file`, `patrol.expect_file`, `patrol.out_dir` and `relay.ssh_config` are resolved
 against the file's directory.
 
-`boobook-up` gives each machine its own small config (`plans/<chain>.config.json`): `lang`, `messages`,
+`boobook up` gives each machine its own small config (`plans/<chain>.config.json`): `lang`, `messages`,
 `display_tz`, `watch_home`, `own_users`, `gpu`, `disks`, `watchdog`, three contention thresholds, and `notify`
 only if `up.send_notify` is true. Patrol commands and relay settings never go to the machine.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `lang` | `en` | `en` or `zh` message templates; `messages` overrides single templates |
-| `display_tz` | `null` in the example; `boobook-init` fills it | ONE IANA zone chosen by the user (e.g. `America/Chicago`). All machines show and read times in it; `boobook-up` copies it to the machine (if it is empty there, up uses your computer's zone). An invalid name stops the tool at start. Empty on a machine = that machine's own zone, with a note in events.log |
+| `display_tz` | `null` in the example; `boobook init` fills it | ONE IANA zone chosen by the user (e.g. `America/Chicago`). All machines show and read times in it; `boobook-up` copies it to the machine (if it is empty there, up uses your computer's zone). An invalid name stops the tool at start. Empty on a machine = that machine's own zone, with a note in events.log |
 | `host` | `null` | how this machine names itself in alerts (default: hostname) |
+| `default_owner` | `null` | owner used when a plan names none (`boobook init` fills `$USER`); with neither, `boobook up` refuses the plan |
+| `watchdog.empty_mem_mb` / `empty_auto_margin_mb` | 2000 / 1024 | a GPU counts as empty below this many MB. `"auto"` = the memory the GPU held when the watchdog started (a desktop, a display server) + `empty_auto_margin_mb`, fixed for the chain's life; `boobook init` writes `"auto"`. Something else already running on the card at start is counted into the baseline |
+| `watchdog.idle_util` | 5 | idle self-stop threshold (%); a GPU that drives a desktop jumps above 5 % now and then, so `boobook init` writes 25 there |
+| `patrol.local_hosts` | `["local"]` | host names that mean this computer: the patrol probes it and `boobook up` starts chains on it without ssh or copying (Linux only for `up`) |
 | `watch_home` | `~/boobook/watch` | where chain directories live on the GPU machine |
 | `own_users` | `[]` | users whose processes count as "ours" in snapshots |
 | `gpu.backend` | `auto` | `auto` / `nvidia` / `none` / `fake` (tests: `fake_file` JSON) |
@@ -25,10 +31,10 @@ only if `up.send_notify` is true. Patrol commands and relay settings never go to
 | `watchdog.first_episode_require` | `[{"path": "ok", "op": "true"}]` | what the first-episode readout must say: rules on dotted paths, `op` = `true` / `not_null` / `present`. An unknown op refuses the start |
 | `intake.require_intake` | `false` | `true` = an ordinary chain needs this card's passed intake credential (`<watch_home>/_intake/credential.json`) whose fingerprint still matches; checked by `boobook-up`, `start`, `run` and before every new process. Turn on only after every entry point on the card is the new one |
 | `intake.collect_cmd` / `readout_cmd` | `null` | intake protocol commands; templates with `{out}` (the fresh run dir, shell-quoted), `{seeds}`, `{rounds}`, `{run_id}`. `readout_cmd` must write `{out}/readout.json` (see plan-schema "Intake") |
-| `intake.seeds` / `rounds` / `pass_min` / `tools_version` / `gpus` | `[]` / 3 / 14 / `null` / `[0]` | the protocol: exactly `rounds` rounds of exactly these starts; pass = total exactly `rounds × len(seeds)` and passed ≥ `pass_min`; `tools_version` set = the readout must name that version |
+| `intake.seeds` / `rounds` / `pass_min` / `tools_version` / `gpus` | `[]` / 3 / `null` (must be set) / `null` / `[0]` | the protocol: exactly `rounds` rounds of exactly these starts; pass = total exactly `rounds × len(seeds)` and passed ≥ `pass_min`; `tools_version` set = the readout must name that version |
 | `intake.episodes` | `null` | the collect step's per-episode JSONL (`{"file": "{out}/...", "id": [...], "t_start", "t_end"}`), source of the intake baseline |
 | `intake.env_sh` / `python` / `instance_id_cmd` | `null` / `python3` / `null` | fingerprint: the interpreter and `pip freeze` are read after sourcing `env_sh`; `instance_id_cmd` prints the instance id (unset = fingerprint unknown) |
-| `intake.fingerprint_paths` / `fingerprint_exclude` / `scan_timeout_s` | `[]` / `[]` / 300 | `{"root", "mode": "content"\|"stat", "include", "exclude"}` or `{"file"}`. Exclusions win: caches (`__pycache__/`, `*.pyc`, ...), `.git/`, logs / recordings / outputs / temp dirs, `_intake/`, `bt/`; the watch home is always excluded. Unreadable or timed-out scan = fingerprint unknown = refused |
+| `intake.fingerprint_paths` / `fingerprint_exclude` / `scan_timeout_s` | `[]` / `[]` / 300 | `{"root", "mode": "content"\|"stat", "include", "exclude"}` or `{"file"}`. Exclusions win: caches (`__pycache__/`, `*.pyc`, ...), `.git/`, logs / recordings / outputs / temp dirs, `_intake/`; the watch home is always excluded. Unreadable or timed-out scan = fingerprint unknown = refused |
 | `noise.enabled` / `slow_pct` / `window` / `k` / `require_pmon` | `false` / 30 / 3 / 5 / `false` | compute noise floor (records and marks yellow, never blocks): a step's episodes are slow when the median of the last `window` is above the baseline median by more than `slow_pct` %; the baseline is the first `k` exactly timed episodes (or the intake's) |
 | `noise.card_floor_mb` / `foreign_mem_mb` | 500 / 1024 | memory reconciliation, per watched card: `used − card_floor_mb − every listed GPU process` above `foreign_mem_mb` is foreign load when our step's processes were listed, and "cannot tell" (unseen: not clean, not known disturbed) when our step runs there but nothing is listed (WSL, many containers). A card that drives a desktop idles at ~1.9 GB: raise `card_floor_mb` to about 2000. Details: [noise.md](noise.md) |
 | `board.gpu_table` / `busy_util` | `false` / 10 | patrol board gets a free-card table: per card utilisation · memory · our chain/step · foreign load · bad card, then the free-card count. A card is free when it is not bad, carries nothing of ours, no foreign load and utilisation ≤ `busy_util` % |
