@@ -126,8 +126,12 @@ class Watchdog:
         bad = steps_preflight(p, self.cfg, check_done_dir=True)      # the same check as start, for a direct `run`
         if bad:
             raise SystemExit(bad)
-        # done flags may be written "~/..." (intake plans are made on another computer): expanded here, plan kept as is
-        self.steps = [dict(st, done=os.path.expanduser(st["done"])) for st in p["steps"]]
+        # done flags may be written "~/..." (intake plans are made on another computer): expanded here, plan kept as is;
+        # the fallback's done flag too, or a fallback that wrote it would be judged "no done flag"
+        self.steps = [dict(st, done=os.path.expanduser(st["done"]),
+                           **({"fallback": dict(st["fallback"], done=os.path.expanduser(st["fallback"]["done"]))}
+                              if isinstance(st.get("fallback"), dict) and st["fallback"].get("done") else {}))
+                      for st in p["steps"]]
         self.disk_limits = dict(p.get("disks") or self.cfg["disks"])
         self.sinks = N.make_sinks(self.cfg)
         self.alert_seen = {}       # (step, kind) -> [first_ts, last_written_ts, count]

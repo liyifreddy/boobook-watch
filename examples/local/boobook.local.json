@@ -1,0 +1,11 @@
+{
+  "lang": "en",
+  "display_tz": null,
+  "watch_home": "~/boobook-try/watch",
+  "gpu": {"backend": "nvidia"},
+  "disks": {"/": 1500},
+  "watchdog": {"tick_s": 5, "kill_grace_s": 10, "idle_min": 2, "idle_util": 25, "crash_retries": 2,
+               "empty_mem_mb": 2500, "empty_wait_min": 2, "snapshot_steps": false},
+  "patrol": {"ssh": ["sh", "-c", "shift; exec \"$@\"", "local"], "remote_python": "python3",
+             "hosts_file": "hosts.tsv", "expect_file": "expect.tsv", "out_dir": "patrol_out"}
+}

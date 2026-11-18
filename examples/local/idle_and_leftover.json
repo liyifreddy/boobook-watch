@@ -1,0 +1,15 @@
+{
+  "chain": "try_idle_and_leftover",
+  "owner": "me",
+  "plan_end": "23:59",
+  "gpus": [0],
+  "steps": [
+    {"name": "s1_leaves_a_child",
+     "cmd": "setsid python3 ~/boobook-try/gpu_load.py 1 0 --ignore-term > ~/boobook-try/out/child.log 2>&1 & sleep 20; touch ~/boobook-try/out/leftover.DONE",
+     "done": "~/boobook-try/out/leftover.DONE"},
+    {"name": "s2_hangs_idle", "cmd": "python3 ~/boobook-try/gpu_load.py 1 0 --idle",
+     "done": "~/boobook-try/out/idle.DONE",
+     "fallback": {"cmd": "echo fallback ran && touch ~/boobook-try/out/idle_fallback.DONE",
+                  "done": "~/boobook-try/out/idle_fallback.DONE"}}
+  ]
+}

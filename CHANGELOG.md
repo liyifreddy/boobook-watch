@@ -25,6 +25,8 @@ that added card intake and the noise floor.
 - **Card intake** (`boobook-intake`, `intake.*`, off by default) and **compute noise floor** (`noise.*`, off by
   default). Design reviewed; code not yet independently reviewed.
 - `scripts/chain_done.sh`: exit 0 once any terminal flag exists.
+- `examples/local/`: a config and two plans to try the watchdog, the sweep, the idle stop and the patrol on one
+  computer with one GPU, no ssh (README, "Try it on one computer").
 
 ### Fixed
 - Stopping a step whose group leader was already gone returned at once and left its children running; the sweep
@@ -39,6 +41,11 @@ that added card intake and the noise floor.
   process that ended without a done flag were not treated as crashes and were never re-run.
 
 ### Known issues
+- Noise floor: when `nvidia-smi` cannot list GPU processes (WSL, some containers), a card with someone else's
+  load on it is recorded as clean (no yellow interval, baseline `verified`); it should count as "cannot see".
+- `boobook-intake show` prints the credential as written at the end of the intake ("ok" = the fingerprint did not
+  change during the intake); it does not re-check the environment now, `boobook-intake check PLAN` does.
+- The board's "more than one chain running" ⚠️ also counts a chain whose watchdog is gone.
 - The board's expect row of a running chain is rewritten to "start refused" when the same chain is started again
   with a bad plan.
 - The watchdog cannot report anything when the provider stops the machine; rely on the patrol or the relay.

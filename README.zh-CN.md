@@ -34,13 +34,42 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 ## 上手
 
 ```bash
-mkdir -p ~/boobook-deploy && cp examples/boobook.example.json ~/boobook-deploy/boobook.json
-bin/boobook-init ~/boobook-deploy/boobook.json     # 取本机时区；再改 watch_home、disks、机器清单、lang
+bin/boobook-init ~/boobook-deploy/boobook.json     # 照 examples/boobook.example.json 写一份、填上本机时区（已有的文件不覆盖）；
+                                                   # 再改 watch_home、disks、机器清单、lang
 bin/boobook-up --config ~/boobook-deploy/boobook.json gpu-a examples/plans/basic.json
 bin/boobook-patrol --config ~/boobook-deploy/boobook.json; echo "exit $?"
 cat patrol_out/board.md
 ```
 配置见 `docs/config.md`，计划格式见 `docs/plan-schema.md`；消息可选中文（`lang: "zh"`）。
+
+## 在本机试一试
+
+不要第二台机器、不要 ssh：一台带 NVIDIA 卡的 Linux（或 WSL2），外加一个装了 PyTorch + CUDA 的 `python3`
+（只有演示负载 `examples/local/gpu_load.py` 要它；boobook-watch 本身只用标准库）。
+
+```bash
+mkdir -p ~/boobook-try/out && cp examples/local/* ~/boobook-try/
+printf 'localhost\tyes\tthis computer\n' > ~/boobook-try/hosts.tsv
+C=~/boobook-try/boobook.local.json
+bin/boobook-box --config $C start ~/boobook-try/two_steps_gpu.json   # 看门狗登记好才返回
+bin/boobook-box --config $C show --chain try_two_steps
+bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
+until scripts/chain_done.sh ~/boobook-try/watch try_two_steps; do sleep 10; done
+bin/boobook-box --config $C start ~/boobook-try/idle_and_leftover.json
+until scripts/chain_done.sh ~/boobook-try/watch try_idle_and_leftover; do sleep 10; done
+bin/boobook-patrol --config $C --home ~/boobook-try/watch; cat ~/boobook-try/patrol_out/board.md
+```
+应该看到（`~/boobook-try/watch/<链>/events.log` 和板子上）：
+- `try_two_steps`：s1 占 2 GB 跑 90 s（`status.json` 里有卡的利用率和显存），s2 接着跑，`ALL_DONE`，
+  一条 ⚠️「链跑完了，卡空着」。
+- `try_idle_and_leftover`：s1 留下一个不理 SIGTERM 的子进程 → ⛔ `step_residue`「… SIGKILL for 1」，s2 照起；
+  s2 占着卡不干活 → 2 分钟后 ⚠️ 空转自停、跑退路，`ALL_DONE`，写明用了退路。
+
+说明：`boobook.local.json` 里的 `patrol.ssh` 是 `sh -c 'shift; exec "$@"'`，扔掉主机名、在本机跑探针，所以测到的是
+探针、判定和板子，不是 ssh。`display_tz` 留空：用本机时区，看门狗会提一句。同时驱动桌面的卡本来就占 1–2 GB、
+利用率时不时跳一下，所以这份配置把 `empty_mem_mb` 调到 2500、`idle_util` 调到 25；租来的无桌面机器用缺省值。
+WSL 下 `nvidia-smi` 列不出 GPU 进程：快照里没有 GPU 进程，算力底噪也看不见别人的进程（见 CHANGELOG 已知问题）。
+在 WSL2 + 一张 RTX 4060 Laptop（8 GB）上用 0.1.0 走过一遍。
 
 ## 怎么用它：长跑里学到的五条
 

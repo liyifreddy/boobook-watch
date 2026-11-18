@@ -519,5 +519,24 @@ class DiskAndWrites(Base):
         self.assertNotEqual(p.returncode, 0)
 
 
+class TildeDone(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tmpdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_fallback_done_with_tilde_is_expanded_like_the_step_done(self):
+        """A fallback that wrote "~/x/fb.DONE" was judged "no done flag" (found trying examples/local)."""
+        plan = write_plan(self.tmp, {"chain": "tilde", "gpus": [], "owner": "tester", "steps": [
+            {"name": "s1", "cmd": "false", "done": "~/boobook-tilde-test/s1.DONE",
+             "fallback": {"cmd": "true", "done": "~/boobook-tilde-test/fb.DONE"}}]})
+        cfg, _ = make_cfg(self.tmp)
+        st = W.Watchdog(plan, cfg=cfg).steps[0]
+        home = os.path.expanduser("~")
+        self.assertEqual(st["done"], os.path.join(home, "boobook-tilde-test", "s1.DONE"))
+        self.assertEqual(st["fallback"]["done"], os.path.join(home, "boobook-tilde-test", "fb.DONE"))
+
+
 if __name__ == "__main__":
     unittest.main()

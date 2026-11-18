@@ -1,0 +1,12 @@
+{
+  "chain": "try_two_steps",
+  "owner": "me",
+  "plan_end": "23:59",
+  "gpus": [0],
+  "steps": [
+    {"name": "s1_gpu", "cmd": "python3 ~/boobook-try/gpu_load.py 2 90 && touch ~/boobook-try/out/s1.DONE",
+     "done": "~/boobook-try/out/s1.DONE", "eta_min": 2},
+    {"name": "s2_mark", "cmd": "touch ~/boobook-try/out/s2.DONE", "done": "~/boobook-try/out/s2.DONE",
+     "needs_ok": true}
+  ]
+}
