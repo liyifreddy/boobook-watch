@@ -1,5 +1,7 @@
 # boobook-watch
 
+![Ein kleiner australischer Boobook-Kauz wacht nachts über eine Reihe GPU-Schränke, Roboter reichen Kisten von Schrank zu Schrank weiter](docs/img/boobook-banner.jpg)
+
 > Status: **0.1.0 Release Candidate.** Noch nicht auf PyPI und in keinem öffentlichen Repository. Schnittstellen können sich noch ändern.
 > [English](README.md) · [中文](README.zh-CN.md) · Deutsch — maßgeblich ist die englische Fassung. (Übersetzung: Entwurf, noch nicht geprüft.)
 
@@ -17,7 +19,9 @@ zum Betrieb stammen aus diesem Lauf.
 
 ## Was es kann
 
-<!-- Abbildung, sobald gezeichnet: ![Die sechs Funktionen](docs/img/boobook-features.de.jpg) -->
+![Links ohne Kauz: ein Roboter schläft, ein gestürzter liegt allein, eine leere Maschine kostet in der Ecke weiter Geld. Rechts mit Kauz: der Gestürzte steht wieder, die Kisten wandern weiter, der leere Schrank ist aus](docs/img/boobook-before-after.jpg)
+
+![Die sechs Funktionen](docs/img/boobook-features.de.jpg)
 
 <!-- features:start (generated from docs/img/captions.json) -->
 

@@ -1,5 +1,7 @@
 # boobook-watch（中文说明）
 
+![一只澳洲 boobook 猫头鹰夜里守着一排 GPU 机柜，机器人把任务箱一台接一台传下去](docs/img/boobook-banner.jpg)
+
 [![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
 
 > 状态：**0.1.0 候选版**。还没发 PyPI、没进公开仓，接口可能还会变。英文说明为准。
@@ -12,7 +14,9 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 
 ## 它能做什么
 
-<!-- 图出来后：![六项功能](docs/img/boobook-features.zh.jpg) -->
+![左：没有猫头鹰，机器人睡着、摔倒没人管、角落里的机器空着计费；右：猫头鹰守着，摔倒的爬起来，任务箱接着传，空机柜关了灯](docs/img/boobook-before-after.jpg)
+
+![六项功能](docs/img/boobook-features.zh.jpg)
 
 <!-- features:start (generated from docs/img/captions.json) -->
 

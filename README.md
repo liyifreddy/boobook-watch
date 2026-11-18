@@ -1,5 +1,7 @@
 # boobook-watch
 
+![A small Australian boobook owl watches over a row of GPU cabinets at night while robots pass job crates from one cabinet to the next](docs/img/boobook-banner.jpg)
+
 [![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
 
 > Status: **0.1.0 release candidate.** Not yet on PyPI or a public repository. Interfaces may still change.
@@ -18,7 +20,9 @@ data-generation chains around the clock; the rules below about leftover processe
 
 ## What it does
 
-<!-- figure, once drawn: ![The six features](docs/img/boobook-features.en.jpg) -->
+![Left, without the owl: a robot asleep, a fallen robot nobody helps, an idle machine still billing in the corner. Right, with the owl: the fallen robot is back up, crates move along the row, the idle cabinet is switched off](docs/img/boobook-before-after.jpg)
+
+![The six features](docs/img/boobook-features.en.jpg)
 
 <!-- features:start (generated from docs/img/captions.json) -->
 
