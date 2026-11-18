@@ -164,7 +164,11 @@ def copy_local(a, cfg, plan):
     try:
         os.makedirs(os.path.join(code, "plans"), exist_ok=True)
         with open(os.path.join(code, cfg_rel), "w", encoding="utf-8") as f:
-            json.dump(C.remote_config(cfg, plan), f, ensure_ascii=False, indent=1)
+            rcfg = C.remote_config(cfg, plan)
+            # the patrol and the expect file call this computer by the alias it was started with ("local"),
+            # so the watchdog uses that name too unless the user set config "host" or the plan names one
+            rcfg.setdefault("host", cfg.get("host") or a.host)
+            json.dump(rcfg, f, ensure_ascii=False, indent=1)
         with open(a.plan, encoding="utf-8") as src, open(os.path.join(code, plan_rel), "w", encoding="utf-8") as f:
             f.write(src.read())
     except OSError as e:

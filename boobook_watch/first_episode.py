@@ -21,6 +21,8 @@ A typical stricter set (the checkpoint loaded, enough episodes were measured):
 An unknown op or a rule without a path refuses the start.
 """
 import json
+
+from .i18n import t
 import os
 
 OPS = ("true", "not_null", "present")
@@ -38,7 +40,9 @@ def rules(cfg):
 
 
 def bad_rules(cfg):
-    """-> why or None: every rule needs a non-empty path and a known op."""
+    """-> why or None: at least one rule; every rule needs a non-empty path and a known op."""
+    if not rules(cfg):
+        return t(cfg, "fe_rules_empty")
     for k, r in enumerate(rules(cfg)):
         if not isinstance(r, dict) or not isinstance(r.get("path"), str) or not r["path"].strip():
             return "watchdog.first_episode_require[%d]: needs a path" % k

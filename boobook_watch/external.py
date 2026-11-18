@@ -80,7 +80,7 @@ class External:
         for k in ("name", "cmd", "done"):
             if not spec.get(k):
                 raise SystemExit(t(cfg, "ext_spec_missing", key=k))
-        if not re.fullmatch(r"[A-Za-z0-9_.\-一-鿿]+", spec["name"]):
+        if not re.fullmatch(r"[A-Za-z0-9_.\-\u4e00-\u9fff]+", spec["name"]):
             raise SystemExit(t(cfg, "ext_spec_missing", key="name"))
         self.name = spec["name"]
         self.done = os.path.expanduser(spec["done"])

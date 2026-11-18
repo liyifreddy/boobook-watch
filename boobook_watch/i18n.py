@@ -239,6 +239,7 @@ EN = {
     "noise_q_pending": "pending (too few episodes; not treated as clean)",
     "fe_bad_what": "first episode readout not complete: {why} (file {file})",
     "fe_bad_did": "stopped this step; no later step is started",
+    "fe_rules_empty": "watchdog.first_episode_require is an empty list: that would pass every first episode. Remove the key (default: ok must be true) or name at least one rule",
     "fe_bad_todo": "fix what the first episode writes so it meets watchdog.first_episode_require (the failed rule is named above), then start the chain again",
     "fe_refused_what": "first episode gate: {why}; nothing was started",
     "fe_refused_did": "started no step; wrote CHAIN_FAIL",
@@ -272,6 +273,9 @@ EN = {
     "st_why_bad_arg": "arguments must be key=value plain tokens",
     "st_why_args_mismatch": "arguments do not match the action's template",
     "st_why_rate_limit": "already ran action_max_per_hour times in the last hour",
+    "st_why_bad_option": "a value may not start with '-' (no options through the steward)",
+    "st_why_bad_path": "a value may not contain '..'; absolute paths only under watch_home or the deploy directory",
+    "st_why_round_limit": "this round already ran action_max_per_round actions",
     "st_round_end": "this round: agent rc={rc} · ran {done} · refused {refused}",
     # ---- boobook up (expect notes start with a machine-read marker; the words are these)
     "exp_refused": "refused: {why}",
@@ -314,6 +318,7 @@ EN = {
     "feat_chain_end_hook": "run a command when a chain ends (e.g. shut the machine down)",
     "feat_relay": "patrol from an always-on small machine while your computer sleeps",
     "feat_gpu_table": "a per-card table of free GPUs on the board",
+    "feat_card_check": "card check: per-GPU hardware part and protocol numbers vs baseline (also set the intake commands)",
     "feat_steward": "an agent reads each patrol board and may run whitelisted actions",
     "feat_stuck_cpu": "a quiet log counts as stuck only if the step's CPU time did not move either",
     "feat_output_rate": "count each chain's output files per window on the board",
@@ -570,6 +575,7 @@ ZH = {
     "noise_q_pending": "未定（样本不够，不当干净）",
     "fe_bad_what": "第一集读数不全：{why}（文件 {file}）",
     "fe_bad_did": "停了这一步；后面的步不起",
+    "fe_rules_empty": "watchdog.first_episode_require 是空表：这样任何第一集都算过。删掉这个键（缺省：ok 必须为 true）或者至少写一条规则",
     "fe_bad_todo": "把第一集写的读数补到满足 watchdog.first_episode_require（上面写了没过的是哪条），再重起这条链",
     "fe_refused_what": "第一集读数门槛：{why}；什么都没起",
     "fe_refused_did": "一步都没起；写了 CHAIN_FAIL",
@@ -603,6 +609,9 @@ ZH = {
     "st_why_bad_arg": "参数只能是 key=value 的简单词",
     "st_why_args_mismatch": "参数和这个动作的模板对不上",
     "st_why_rate_limit": "近一小时已经做满 action_max_per_hour 次",
+    "st_why_bad_option": "参数不能以 '-' 开头（值守不能传选项）",
+    "st_why_bad_path": "参数不能含 '..'；绝对路径只能在 watch_home 或部署目录下",
+    "st_why_round_limit": "这一轮已经做满 action_max_per_round 个动作",
     "st_round_end": "这一轮：agent rc={rc} · 做了 {done} 件 · 拒绝 {refused} 件",
     # ---- boobook up
     "exp_refused": "起链被拒：{why}",
@@ -645,6 +654,7 @@ ZH = {
     "feat_chain_end_hook": "链结束时跑一条命令（比如关机）",
     "feat_relay": "自己电脑睡了，由一台常开的小机器巡查",
     "feat_gpu_table": "板子上加一张逐卡空卡表",
+    "feat_card_check": "上机检查：逐卡硬件项 + 协议读数对基线（还要配 intake 的命令）",
     "feat_steward": "agent 每轮读板子，可以跑白名单里的动作",
     "feat_stuck_cpu": "日志不动且这一步的 CPU 时间也不动，才算卡住",
     "feat_output_rate": "板子上按窗口数每条链的产出文件",
@@ -672,6 +682,11 @@ ZH = {
 }
 
 LANGS = {"en": EN, "zh": ZH}
+
+# status.json written by the v1 watchdog stored Chinese display words instead of codes: read them, never write them
+LEGACY_STATE_WORDS = {"登记": "registered", "跑着": "running", "等卡空": "waiting_gpu", "等盘": "waiting_disk", "已停": "stopped",
+                      "看门狗出错": "watchdog_error", "完成但有失败": "done_with_failures"}
+LEGACY_DONE_PREFIX = "全部完成"
 
 
 def t(cfg, key, **kw):

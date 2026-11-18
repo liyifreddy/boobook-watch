@@ -15,10 +15,11 @@ exactly as before.
   "cmd": "opencode run -m <provider>/<model> \"$(cat {prompt_file})\"",
   "timeout_s": 600,
   "actions": {
-    "restart_chain": {"cmd": "ssh {host} boobook-box start /data/boobook/plans/{chain}.json",
+    "restart_chain": {"cmd": "ssh -- {host} boobook-box start -- /data/boobook/plans/{chain}.json",
                        "help": "start the watchdog of a chain again (only after the board says its watchdog is gone)"}
   },
-  "action_max_per_hour": 1
+  "action_max_per_hour": 1,
+  "action_max_per_round": 2
 }
 ```
 
@@ -33,9 +34,25 @@ Whatever the command prints on stdout is the steward's text. Other agents work t
 using its own tools. Configure the agent so its tools are read-only (or off), as in the `claude` example above,
 or with your agent's permission settings. Never give it keys it does not need.
 
+## What the agent is given
+
+This goes to an outside agent, and through it possibly to a model provider, so know what it contains:
+
+- your guide (`steward.guide`) and a short round header with the list of actions (their `help`, or the
+  template when there is none);
+- `board_steward.md` and `last_steward.json`, which the patrol writes next to `board.md` / `last.json` when
+  the steward is on: the same judgement, but **every command line of a process is replaced by `-`**. What
+  stays: machine aliases, chain names, owners and user names, GPU indexes, memory / utilisation / CPU / load
+  numbers, times, disk free space, and your chains' status (including the step names and paths in it);
+- `{board}` / `{last_json}` in `cmd` point to these two files, not to the full ones.
+
+Processes of other people on the machine therefore never reach the agent with their arguments, and text that
+someone else put on a command line cannot steer it. Your own plans' contents (step names, paths in status)
+still do; keep secrets out of plans.
+
 ## What happens in a round
 
-1. The patrol writes `board.md` / `last.json`, then (if enabled) starts the steward in the background
+1. The patrol writes `board.md` / `last.json` (and the agent's copies, see above), then (if enabled) starts the steward in the background
    (`detach: true`), so the patrol never waits for the agent.
 2. The steward takes `<out_dir>/round.lock` (non-blocking). If the previous round still holds it, this round
    is **skipped** with one line in the journal: rounds never pile up and never interrupt each other.
@@ -45,6 +62,11 @@ or with your agent's permission settings. Never give it keys it does not need.
    - `<name>` must be a key of `steward.actions`; otherwise refused;
    - every value must be a plain token (`[A-Za-z0-9_.:/@+-]`) and the keys must be exactly the template's
      placeholders; otherwise refused;
+   - a value may not start with `-` (no options), may not contain `..`, and an absolute path must lie under
+     `watch_home` or the deploy directory (the folder of the config file); otherwise refused. Shell quoting
+     stops shell syntax, not options, so **put `--` before the arguments in your templates** wherever the
+     command accepts it (`ssh -- {host} ...`, `tail -n 5 -- {path}`);
+   - at most `action_max_per_round` actions run in one round (different targets count together);
    - the same action with the same arguments may run at most `action_max_per_hour` times in the last hour;
    - then the template runs (values shell-quoted, `action_timeout_s`). Ran or refused, each request is one
      line in `steward.md` and one record in `actions.jsonl`.
@@ -58,8 +80,8 @@ Default `out_dir` is `<patrol.out_dir>/steward/`. Run one round by hand (or from
 | Can | Cannot |
 |---|---|
 | read the board and the patrol record | run any command that is not in `steward.actions` |
-| write a judgement into the journal | pass shell syntax: values are single plain tokens, shell-quoted |
-| ask for a listed action, at most `action_max_per_hour` per hour per target | overlap with itself (lock) or delay the patrol (detached) |
+| write a judgement into the journal | pass shell syntax, options (`-x`), `..` or paths outside watch_home / the deploy dir |
+| ask for a listed action, at most `action_max_per_hour` per hour per target and `action_max_per_round` per round | overlap with itself (lock) or delay the patrol (detached) |
 | be wrong: its text is a report, not a state | change what the watchdog or patrol decides |
 
 Its judgement never changes a chain's state; ⛔ / ⚠️ on the board come from the rules only. Treat the

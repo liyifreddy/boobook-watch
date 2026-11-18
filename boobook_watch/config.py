@@ -59,7 +59,8 @@ DEFAULTS = {
         "proto_tol": 0,                     # protocol numbers: max abs difference per start from the baseline
         "collect_cmd": None,                # template: {out} fresh run dir, {seeds}, {rounds}, {run_id}
         "readout_cmd": None,                # template: {out}; must write {out}/readout.json (structured readout)
-        "seeds": [], "rounds": 3, "pass_min": None,   # pass_min: must be set when intake is used "tools_version": None, "gpus": [0],
+        "seeds": [], "rounds": 3, "pass_min": None,   # pass_min: must be set when intake is used
+        "tools_version": None, "gpus": [0],
         "episodes": None,                   # the collect step's per-episode JSONL spec (noise.py), for the baseline
         "env_sh": None, "python": "python3", "instance_id_cmd": None,
         "fingerprint_paths": [],            # [{"root", "mode": content|stat, "include", "exclude"}] or {"file"}
@@ -121,6 +122,7 @@ DEFAULTS = {
         "timeout_s": 600, "max_lines": 40,
         "actions": {},                      # whitelist: name -> "command template {key}" or {"cmd": ..., "help": ...}
         "action_max_per_hour": 1, "action_timeout_s": 300,
+        "action_max_per_round": 2,          # at most this many actions run in one round, whatever their targets
         "out_dir": None,                    # default <patrol.out_dir>/steward
         "detach": True,                     # the patrol does not wait for the agent
     },

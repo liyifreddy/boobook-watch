@@ -28,7 +28,7 @@ only if `up.send_notify` is true. Patrol commands and relay settings never go to
 | `watchdog.gpu_unknown_policy` / `gpu_unknown_wait_min` | `wait` / 20 | a GPU step whose GPUs cannot be read: `wait` (⛔, never starts until the readout is back) or `start_after` (⛔, starts after the wait). CPU-only steps: `"gpus": []` or `"gpu_check": false` |
 | `watchdog.home_min_free_mb` | 200 | free space the chain directory's disk must keep before a new step starts (logs and status must stay writable) |
 | `watchdog.require_first_episode` / `first_episode_wait_min` | `false` / 30 | first-episode readout gate (`docs/plan-schema.md`): `true` refuses a plan without `first_episode`; how long the gated step may run without a complete readout |
-| `watchdog.first_episode_require` | `[{"path": "ok", "op": "true"}]` | what the first-episode readout must say: rules on dotted paths, `op` = `true` / `not_null` / `present`. An unknown op refuses the start |
+| `watchdog.first_episode_require` | `[{"path": "ok", "op": "true"}]` | what the first-episode readout must say: rules on dotted paths, `op` = `true` / `not_null` / `present`. An unknown op or an empty list `[]` refuses the start (an empty list would pass every first episode; to drop the gate, leave `require_first_episode` off and give no `first_episode`) |
 | `intake.require_intake` | `false` | `true` = an ordinary chain needs this card's passed intake credential (`<watch_home>/_intake/credential.json`) whose fingerprint still matches; checked by `boobook-up`, `start`, `run` and before every new process. Turn on only after every entry point on the card is the new one |
 | `intake.collect_cmd` / `readout_cmd` | `null` | intake protocol commands; templates with `{out}` (the fresh run dir, shell-quoted), `{seeds}`, `{rounds}`, `{run_id}`. `readout_cmd` must write `{out}/readout.json` (see plan-schema "Intake") |
 | `intake.seeds` / `rounds` / `pass_min` / `tools_version` / `gpus` | `[]` / 3 / `null` (must be set) / `null` / `[0]` | the protocol: exactly `rounds` rounds of exactly these starts; pass = total exactly `rounds × len(seeds)` and passed ≥ `pass_min`; `tools_version` set = the readout must name that version |
@@ -69,8 +69,9 @@ actions you whitelisted. Off = the patrol is unchanged. Details: `docs/steward.m
 | `steward.cmd` | `null` | shell template; `{prompt_file}` `{round_dir}` `{board}` `{last_json}`; stdout = the agent's text. Make the agent's own tools read-only |
 | `steward.guide` | `null` | the guide prepended to every prompt (start from `examples/steward_guide.en.md` / `.zh.md`) |
 | `steward.timeout_s` / `max_lines` | 600 / 40 | agent time limit; lines of its text copied into `steward.md` |
-| `steward.actions` | `{}` | whitelist: name → `"command {key}"` or `{"cmd": ..., "help": ...}`; values are plain tokens, shell-quoted |
+| `steward.actions` | `{}` | whitelist: name → `"command {key}"` or `{"cmd": ..., "help": ...}`; values are plain tokens, shell-quoted; a value may not start with `-`, may not contain `..`, and an absolute path must lie under `watch_home` or the deploy directory. Write templates with `--` before the arguments |
 | `steward.action_max_per_hour` / `action_timeout_s` | 1 / 300 | the same action with the same arguments at most this often per hour; time limit per action |
+| `steward.action_max_per_round` | 2 | at most this many actions run in one round, whatever their targets; the rest are refused |
 | `steward.out_dir` | `null` | default `<patrol.out_dir>/steward/` (journal, `actions.jsonl`, `rounds/`, `round.lock`) |
 | `steward.detach` | `true` | the patrol starts the steward in the background and does not wait |
 

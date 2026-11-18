@@ -6,6 +6,12 @@ First release, merged from the two copies that were in use: the field-tested wat
 that added card intake and the noise floor.
 
 ### Added
+- **Steward hardening.** Action values may not start with `-` or contain `..`; absolute paths only under
+  `watch_home` or the deploy directory; `steward.action_max_per_round` (default 2). The agent gets
+  `board_steward.md` / `last_steward.json`, where other processes' command lines are removed.
+- **Defaults.** `boobook init` writes English unless `--lang zh`; `boobook up local` chains name their machine
+  `local` like the patrol does; an empty `first_episode_require` is refused; the card check can be turned on
+  from `boobook init`.
 - **Leftover sweep.** Every step's processes carry `BOOBOOK_CHAIN` / `BOOBOOK_STEP`; after each attempt, after a
   stop and at the chain's end, processes still carrying the tag are terminated (SIGTERM, then SIGKILL) and
   reported (`step_residue`); if any survive SIGKILL no new step starts (`residue_stuck`).

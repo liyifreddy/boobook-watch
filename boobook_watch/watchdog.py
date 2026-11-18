@@ -115,7 +115,7 @@ class Watchdog:
         self.opt = {k: p.get(k, w.get(k)) for k in PLAN_KEYS}
         self.tick = float(w["tick_s"])
         self.chain = p["chain"]
-        if not re.fullmatch(r"[A-Za-z0-9_.\-一-鿿]+", self.chain):
+        if not re.fullmatch(r"[A-Za-z0-9_.\-\u4e00-\u9fff]+", self.chain):
             raise SystemExit("chain name must be a plain directory name: %r" % self.chain)
         self.home = os.path.join(resolve_home(p, self.cfg), self.chain)
         os.makedirs(os.path.join(self.home, "pids"), exist_ok=True)

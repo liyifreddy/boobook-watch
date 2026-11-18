@@ -30,8 +30,9 @@ from .i18n import t                # noqa: E402
 # Features added later register here (one entry each); init lists whatever is in this table.
 OPTIONAL_FEATURES = [
     {"key": "first_episode", "switch": ("watchdog", "require_first_episode"), "on": True, "doc": "docs/plan-schema.md"},
-    {"key": "noise", "switch": ("noise", "enabled"), "on": True, "doc": "docs/config.md"},
+    {"key": "noise", "switch": ("noise", "enabled"), "on": True, "doc": "docs/noise.md"},
     {"key": "gpu_table", "switch": ("board", "gpu_table"), "on": True, "doc": "docs/noise.md"},
+    {"key": "card_check", "switch": ("intake", "enabled"), "on": True, "doc": "docs/plan-schema.md"},
     {"key": "stuck_cpu", "switch": ("patrol", "stale_needs_cpu"), "on": True, "doc": "docs/config.md"},
     {"key": "output_rate", "switch": ("patrol", "rate"), "on": True, "doc": "docs/config.md"},
     {"key": "cvd_check", "switch": ("patrol", "cvd_check"), "on": True, "doc": "docs/config.md"},
@@ -136,7 +137,7 @@ def link_user_config(cfg_path):
 def run(a, det=None, inp=input, out=sys.stdout):
     det = det or D.detect()
     interactive = not a.yes and sys.stdin.isatty() if inp is input else not a.yes
-    lang = a.lang or det["lang"]
+    lang = a.lang or "en"      # English unless the user asks for another language (--lang zh)
     L = {"lang": lang}
     T = lambda k, **kw: t(L, k, **kw)   # noqa: E731
     tz = a.tz or det["tz"]

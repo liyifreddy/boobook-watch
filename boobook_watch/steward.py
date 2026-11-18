@@ -7,7 +7,8 @@ it may ask for one with a line
     ACTION: <name> key=value key=value
 
 and boobook runs it only if <name> is in `steward.actions` (a whitelist of command templates you wrote),
-every value is a plain token, and that same action has not run more than `action_max_per_hour` times in the
+every value is a plain token (not starting with '-', no '..', absolute paths only under watch_home or the
+deploy directory), at most `action_max_per_round` actions run per round, and that same action has not run more than `action_max_per_hour` times in the
 last hour. Everything else is refused and logged. The agent itself never gets a shell from boobook: whether
 its own tools are read-only is up to the command you configure (see the examples in docs/steward.md).
 
@@ -36,6 +37,20 @@ from .i18n import t
 ACTION_RE = re.compile(r"^\s*ACTION:\s*([A-Za-z0-9_.-]+)\s*(.*?)\s*$")
 VALUE_RE = re.compile(r"^[A-Za-z0-9_.:/@+-]{1,200}$")
 SKIPPED = 75
+# what the steward is given: the patrol writes these next to board.md / last.json when steward.enabled,
+# with other processes' command lines removed (only machine, card, user and numbers stay)
+STEWARD_BOARD = "board_steward.md"
+STEWARD_LAST = "last_steward.json"
+CMD_KEYS = ("cmd", "cmdline", "args", "argv", "env")
+
+
+def redact(x):
+    """Deep copy of probe / patrol data with every command-line field replaced by '-'."""
+    if isinstance(x, dict):
+        return {k: ("-" if k in CMD_KEYS and isinstance(v, (str, list)) else redact(v)) for k, v in x.items()}
+    if isinstance(x, list):
+        return [redact(v) for v in x]
+    return x
 
 
 def out_dir(cfg, patrol_out=None):
@@ -82,14 +97,41 @@ def _recent(sd, name, args, now):
     return n
 
 
-def run_action(cfg, sd, name, args, err, now, runner=subprocess.run):
+def allowed_roots(cfg):
+    """Absolute paths an action value may point into: watch_home and the deploy directory (the config's folder)."""
+    roots = [os.path.realpath(os.path.expanduser(cfg.get("watch_home") or "~/boobook/watch"))]
+    if cfg.get("_path"):
+        roots.append(os.path.dirname(os.path.realpath(cfg["_path"])))
+    return roots
+
+
+def value_problem(cfg, v):
+    """-> None if an action value is safe to put into a template, else a refusal code.
+    No option injection (leading '-'), no '..', absolute paths only inside allowed_roots(cfg)."""
+    if v.startswith("-"):
+        return "bad_option"
+    if ".." in v:
+        return "bad_path"
+    if v.startswith("/"):
+        rp = os.path.realpath(v)
+        if not any(rp == r or rp.startswith(r.rstrip("/") + "/") for r in allowed_roots(cfg)):
+            return "bad_path"
+    return None
+
+
+def run_action(cfg, sd, name, args, err, now, runner=subprocess.run, ran_this_round=0):
     st = cfg["steward"]
     rec = {"epoch": int(now), "name": name, "args": args, "ran": False}
     spec = (st.get("actions") or {}).get(name)
+    vp = None if err else next((p for p in (value_problem(cfg, v) for v in args.values()) if p), None)
     if err:
         rec["refused"] = err
     elif not spec:
         rec["refused"] = "not_whitelisted"
+    elif vp:
+        rec["refused"] = vp
+    elif ran_this_round >= int(st.get("action_max_per_round", 2)):
+        rec["refused"] = "round_limit"
     else:
         tpl = spec["cmd"] if isinstance(spec, dict) else spec
         fields = {f for _, f, _, _ in string.Formatter().parse(tpl) if f}
@@ -120,12 +162,12 @@ def build_prompt(cfg, patrol_out, n, now):
     alist = "\n".join("- %s: %s" % (k, (v.get("help") if isinstance(v, dict) else "") or (v["cmd"] if isinstance(v, dict) else v))
                       for k, v in acts.items()) or t(cfg, "nothing")
     try:
-        with open(os.path.join(patrol_out, "board.md"), encoding="utf-8") as f:
+        with open(os.path.join(patrol_out, STEWARD_BOARD), encoding="utf-8") as f:
             board = f.read()
     except FileNotFoundError:
         board = t(cfg, "st_no_board")
     return "\n\n".join([guide.strip(), t(cfg, "st_prompt_head", n=n, ts=C.iso(now, cfg), actions=alist,
-                                         last=os.path.join(patrol_out, "last.json")), board]).strip() + "\n"
+                                         last=os.path.join(patrol_out, STEWARD_LAST)), board]).strip() + "\n"
 
 
 def run_once(cfg, patrol_out=None, runner=subprocess.run):
@@ -157,8 +199,8 @@ def run_once(cfg, patrol_out=None, runner=subprocess.run):
             _journal(sd, t(cfg, "st_no_cmd"))
             return 1
         cmd = st["cmd"].format(prompt_file=shlex.quote(pf), round_dir=shlex.quote(rd),
-                               board=shlex.quote(os.path.join(patrol_out, "board.md")),
-                               last_json=shlex.quote(os.path.join(patrol_out, "last.json")))
+                               board=shlex.quote(os.path.join(patrol_out, STEWARD_BOARD)),
+                               last_json=shlex.quote(os.path.join(patrol_out, STEWARD_LAST)))
         rc, text = None, ""
         try:
             r = runner(cmd, shell=True, cwd=rd, capture_output=True, text=True, stdin=subprocess.DEVNULL,
@@ -177,7 +219,7 @@ def run_once(cfg, patrol_out=None, runner=subprocess.run):
             _journal(sd, "\n".join(lines))
         done = refused = 0
         for name, args, raw, perr in parse_actions(text):
-            rec = run_action(cfg, sd, name, args, perr, time.time(), runner)
+            rec = run_action(cfg, sd, name, args, perr, time.time(), runner, ran_this_round=done)
             with open(os.path.join(rd, "actions.jsonl"), "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             if rec["ran"]:

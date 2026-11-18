@@ -32,20 +32,19 @@ if __package__ in (None, ""):
 from . import board as B           # noqa: E402
 from . import config as C          # noqa: E402
 from . import probe as P           # noqa: E402
-from .i18n import dur, t           # noqa: E402
+from .i18n import LEGACY_DONE_PREFIX, LEGACY_STATE_WORDS, dur, t   # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNING = ("registered", "running", "waiting_gpu", "waiting_disk")
 ENDED = ("done", "done_with_failures", "stopped")
 # status.json written by the v1 watchdog stored display words instead of codes
-LEGACY_STATES = {"登记": "registered", "跑着": "running", "等卡空": "waiting_gpu", "等盘": "waiting_disk", "已停": "stopped",
-                 "看门狗出错": "watchdog_error", "完成但有失败": "done_with_failures"}
+LEGACY_STATES = LEGACY_STATE_WORDS
 
 
 def state_code(s):
     if s in LEGACY_STATES:
         return LEGACY_STATES[s]
-    if isinstance(s, str) and s.startswith("全部完成"):
+    if isinstance(s, str) and s.startswith(LEGACY_DONE_PREFIX):
         return "done"
     return s
 
@@ -451,10 +450,12 @@ def run_round(cfg, hosts=None, extra_homes=(), mode="stdin", runner=subprocess.r
     t0 = time.time()
     rec = {"ts": None, "epoch": int(t0), "mode": mode, "hosts": hosts, "not_patrolled": skipped,
            "stop": [], "warn": [], "paras": [], "acks": [], "raw": {}}
+    probes = []
     for h in hosts:
         ex = [e for e in exp if e["host"] == h]
         homes = sorted({cfg["watch_home"], *extra_homes, *[e["home"] for e in ex]})
         data, err, kind = probe_host(cfg, h, homes, mode, runner)
+        probes.append((h, data, err, kind, ex))
         rec["raw"][h] = data if data else {"err": err, "kind": kind}
         r = judge_host(h, data, err, ex, cfg, kind)
         rec["stop"] += r["stop"]
@@ -493,9 +494,38 @@ def run_round(cfg, hosts=None, extra_homes=(), mode="stdin", runner=subprocess.r
         push_heartbeat(cfg, out_dir, rec)
     if (cfg.get("steward") or {}).get("enabled"):
         from . import steward
+        write_steward_view(cfg, out_dir, rec, probes, skipped, exp)
         steward.kick(cfg, out_dir)
     print(text, end="")
     return rec["rc"]
+
+
+def write_steward_view(cfg, out_dir, rec, probes, skipped, exp):
+    """The board and record handed to an outside agent: same judgement, other processes' command lines removed."""
+    from . import steward
+    raw = steward.redact(rec["raw"])
+    srec = dict(rec, raw=raw, stop=[], warn=[], paras=[], acks=[])
+    srec.pop("cards", None)
+    for h, data, err, kind, ex in probes:
+        r = judge_host(h, steward.redact(data) if data else data, err, ex, cfg, kind)
+        srec["stop"] += r["stop"]
+        srec["warn"] += r["warn"]
+        srec["paras"].append(r["para"])
+        srec["acks"] += [a for a in r["acks"] if a not in srec["acks"]]
+        if "cards" in r:
+            srec.setdefault("cards", []).extend(dict(x, host=h) for x in r["cards"])
+    for h in skipped:
+        srec["paras"].append([t(cfg, "p_not_patrolled", host=h,
+                                chains=", ".join(e["chain"] for e in exp if e["host"] == h))])
+    if rec["mode"] == "relay":
+        hb = local_patrol_age(cfg, rec["epoch"])
+        if hb is not None:
+            srec["warn"].insert(0, hb)
+    last = os.path.join(out_dir, steward.STEWARD_LAST)
+    with open(os.path.join(out_dir, steward.STEWARD_BOARD), "w", encoding="utf-8") as f:
+        f.write("\n".join(B.render(srec, cfg, full_path=last)).rstrip() + "\n")
+    with open(last, "w", encoding="utf-8") as f:
+        json.dump(srec, f, ensure_ascii=False, indent=1)
 
 
 def push_heartbeat(cfg, out_dir, rec):
