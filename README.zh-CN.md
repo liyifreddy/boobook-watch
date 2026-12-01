@@ -79,6 +79,19 @@ cat ~/boobook-deploy/patrol_out/board.md  # 跑着时能看到这条链，大约
 
 长跑里学到的五条做法，和机器上解决不了的那条边界：`docs/operating.md`（英文）。
 
+## 平台与 agent
+
+| 平台 | 巡查（你的电脑） | 看门（GPU 机器） |
+|---|---|---|
+| Linux | 🟡 CI（Ubuntu，Python 3.9–3.13）测试绿 | ✅ 2026-11：租的 Linux GPU 机（容器）上连跑多天，经 ssh 起 |
+| WSL2 | ✅ 2026-11：从 WSL2 经 ssh 巡查远端 GPU 机 | ✅ 2026-11：本机 GPU 实测（一张消费级卡）；WSL 列不出 GPU 进程，`doctor` 会说明 |
+| macOS | 🟡 只用 POSIX（ssh、flock）；没测，没有 CI | ❌ 本机 `up` 只支持 Linux |
+| Windows 原生 | ❌ 要 `fcntl` 和 POSIX 进程组；请用 WSL2 | ❌ 同左 |
+
+✅ 实测（附证据）· 🟡 推断（附理由）· ❌ 不支持 · ❔ 没测。「CI」指 GitHub 托管的运行机，不是一台真的该平台机器。
+
+boobook 本身不依赖 code agent。可选的值守跑你配置的命令（`opencode run`、`claude -p` 的例子见 [docs/steward.md](docs/steward.md)）；哪家 agent 真当过值守：❔。
+
 ## ✅ 测试
 
 ```bash

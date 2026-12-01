@@ -121,6 +121,19 @@ Wie eine Kette aufgehängt, übergeben und beobachtet wird: `docs/how-it-works.m
 Fünf Gewohnheiten aus dem langen Lauf und die eine Grenze, die kein Werkzeug auf der Maschine beheben kann:
 `docs/operating.md`.
 
+## Plattformen und Agenten
+
+| Plattform | Patrouille (dein Rechner) | Watchdog (GPU-Maschine) |
+|---|---|---|
+| Linux | 🟡 Testsuite in der CI grün (Ubuntu, Python 3.9–3.13) | ✅ 2026-11: mehrtägige Läufe auf gemieteten Linux-GPU-Maschinen (Container), per ssh gestartet |
+| WSL2 | ✅ 2026-11: entfernte GPU-Maschinen per ssh aus WSL2 überwacht | ✅ 2026-11: lokaler GPU-Test (eine Consumer-GPU); WSL kann keine GPU-Prozesse auflisten, `doctor` sagt das |
+| macOS | 🟡 nur POSIX (ssh, flock); nicht getestet, keine CI | ❌ lokales `up` nur unter Linux |
+| Natives Windows | ❌ benötigt `fcntl` und POSIX-Prozessgruppen; nutze WSL2 | ❌ ebenso |
+
+✅ getestet (Nachweis) · 🟡 abgeleitet (Begründung) · ❌ nicht unterstützt · ❔ nicht getestet. „CI“ bedeutet ein GitHub-Runner, kein echtes Gerät dieser Art.
+
+boobook selbst hängt von keinem Code-Agenten ab. Der optionale Steward führt einen konfigurierten Befehl aus (Beispiele für `opencode run` und `claude -p` in [docs/steward.md](docs/steward.md)); welche Agenten real als Steward liefen: ❔.
+
 ## ✅ Tests
 
 ```bash

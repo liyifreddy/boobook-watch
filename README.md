@@ -116,6 +116,19 @@ How a chain is hung, handed over and watched: `docs/how-it-works.md`. Operating 
 
 Five habits the long run taught, and the one boundary no tool on the machine can fix: `docs/operating.md`.
 
+## Platforms and agents
+
+| Platform | Patrol (your computer) | Watchdog (GPU machine) |
+|---|---|---|
+| Linux | 🟡 test suite green on CI (Ubuntu, Python 3.9–3.13) | ✅ 2026-11: multi-day runs on rented Linux GPU machines (containers), started over ssh |
+| WSL2 | ✅ 2026-11: patrolled remote GPU machines over ssh from WSL2 | ✅ 2026-11: local GPU test (one consumer GPU); WSL cannot list GPU processes, `doctor` says so |
+| macOS | 🟡 POSIX only (ssh, flock); not tested, no CI | ❌ local `up` is Linux-only |
+| Windows (native) | ❌ needs `fcntl` and POSIX process groups; use WSL2 | ❌ same |
+
+✅ tested (evidence) · 🟡 inferred (reason) · ❌ unsupported · ❔ not tested. “CI” means a GitHub-hosted runner, not a real machine of that kind.
+
+boobook itself does not depend on a code agent. The optional steward runs a command you configure (examples for `opencode run` and `claude -p` in [docs/steward.md](docs/steward.md)); which agents were run for real as steward is ❔.
+
 ## ✅ Tests
 
 ```bash
