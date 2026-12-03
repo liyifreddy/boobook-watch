@@ -45,7 +45,7 @@ from . import patrol as PT         # noqa: E402
 from . import watchdog as W        # noqa: E402
 from .i18n import t                # noqa: E402
 
-REFUSED, STARTED = "[refused]", "[started]"     # machine-read markers at the start of an expect note
+REFUSED, STARTED, STOPPED = "[refused]", "[started]", "[stopped]"   # machine-read markers at the start of an expect note
 
 
 def is_refused_note(note):
@@ -102,7 +102,7 @@ def update_expect(cfg, host, chain, **vals):
             continue
         v += [""] * (len(cols) - len(v))
         row = dict(zip(cols, v))
-        if not done and row.get("host") == host and row.get("chain") == chain:
+        if not done and (host is None or row.get("host") == host) and row.get("chain") == chain:
             row.update({k: str(x) for k, x in vals.items()})
             out.append("\t".join(str(row.get(c, "")).replace("\t", " ") for c in cols) + "\n")
             done = True
@@ -189,6 +189,17 @@ def host_cmd(cfg, host, module, args):
         remote_dir(code), cfg["patrol"]["remote_python"], module, " ".join(q(x) for x in args))], {}
 
 
+def ssh_timeout(cfg):
+    return float((cfg.get("up") or {}).get("ssh_timeout_s") or 180)
+
+
+def ssh_hint(cfg, host, err):
+    """One line when ssh hung or the server refused a session (sshd MaxSessions full, a stuck ControlMaster)."""
+    s = str(err) + " " + str(getattr(err, "stderr", "") or "")
+    if isinstance(err, subprocess.TimeoutExpired) or "session open refused" in s.lower() or "timed out" in s.lower():
+        print(t(cfg, "up_ssh_hint", host=host, s=int(ssh_timeout(cfg))), file=sys.stderr)
+
+
 def copy(a, cfg, plan, runner, registered=True):
     if is_local(cfg, a.host):
         return copy_local(a, cfg, plan)
@@ -198,17 +209,22 @@ def copy(a, cfg, plan, runner, registered=True):
     scp = ["scp", "-q"] + [x for x in ssh[1:]]      # same -o options as ssh
     pkg = os.path.dirname(os.path.abspath(__file__))
     rcfg = C.remote_config(cfg, plan)
+    # events on the machine use the alias the patrol and the expect file use (not the card's own hostname),
+    # unless the plan names one; the watchdog adds the hostname to each event as a second field
+    rcfg["host"] = a.host
     plan_rel, cfg_rel = _paths(chain)
     try:
         with tempfile.TemporaryDirectory(prefix="boobook_up_") as td:
             cfg_local = os.path.join(td, chain + ".config.json")
             with open(cfg_local, "w", encoding="utf-8") as f:
                 json.dump(rcfg, f, ensure_ascii=False, indent=1)
-            runner(ssh + [a.host, "mkdir -p %s/plans" % remote_dir(code)], check=True)
-            runner(scp + ["-r", pkg, "%s:%s/" % (a.host, scp_dir(code))], check=True)
-            runner(scp + [a.plan, "%s:%s/%s" % (a.host, scp_dir(code), plan_rel)], check=True)
-            runner(scp + [cfg_local, "%s:%s/%s" % (a.host, scp_dir(code), cfg_rel)], check=True)
-    except (subprocess.CalledProcessError, OSError) as e:
+            to = ssh_timeout(cfg)
+            runner(ssh + [a.host, "mkdir -p %s/plans" % remote_dir(code)], check=True, timeout=to)
+            runner(scp + ["-r", pkg, "%s:%s/" % (a.host, scp_dir(code))], check=True, timeout=to)
+            runner(scp + [a.plan, "%s:%s/%s" % (a.host, scp_dir(code), plan_rel)], check=True, timeout=to)
+            runner(scp + [cfg_local, "%s:%s/%s" % (a.host, scp_dir(code), cfg_rel)], check=True, timeout=to)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as e:
+        ssh_hint(cfg, a.host, e)
         if not registered:          # the early path registers nothing before this: the refusal is the row
             return refuse(cfg, a.host, chain, "copying to %s failed (%s); nothing started" % (a.host, e),
                           plan.get("watch_home") or cfg["watch_home"])
@@ -224,7 +240,12 @@ def copy_and_check(a, cfg, plan, runner):
         return 2
     plan_rel, cfg_rel = _paths(chain)
     argv, kw = host_cmd(cfg, a.host, "intake", ["--config", cfg_rel, "check", plan_rel])
-    r = runner(argv, capture_output=True, text=True, **kw)
+    try:
+        r = runner(argv, capture_output=True, text=True, timeout=ssh_timeout(cfg), **kw)
+    except subprocess.TimeoutExpired as e:
+        ssh_hint(cfg, a.host, e)
+        return refuse(cfg, a.host, chain, "intake check on %s timed out; nothing started" % a.host,
+                      plan.get("watch_home") or cfg["watch_home"])
     if r.returncode != 0:
         said = ((r.stdout or "") + (r.stderr or "")).strip()
         if said:
@@ -239,10 +260,16 @@ def start(a, cfg, plan, runner):
     chain = plan["chain"]
     plan_rel, cfg_rel = _paths(chain)
     argv, kw = host_cmd(cfg, a.host, "watchdog", ["--config", cfg_rel, "start", plan_rel])
-    r = runner(argv, capture_output=True, text=True, **kw)
+    try:
+        r = runner(argv, capture_output=True, text=True, timeout=ssh_timeout(cfg), **kw)
+    except subprocess.TimeoutExpired as e:
+        ssh_hint(cfg, a.host, e)
+        print(t(cfg, "up_start_fail", host=a.host, rc="timeout"), file=sys.stderr)
+        return 2
     print(r.stdout, end="")
     if r.returncode != 0 or r.stdout.lstrip().startswith("⛔"):
         print(r.stderr, end="", file=sys.stderr)
+        ssh_hint(cfg, a.host, r.stderr or "")
         print(t(cfg, "up_start_fail", host=a.host, rc=r.returncode), file=sys.stderr)
         return 2
     return 0
@@ -313,6 +340,8 @@ def main(argv=None, runner=subprocess.run):
     fresh = STARTED + " " + t(cfg, "exp_started", when=C.hm(time.time(), cfg))
     if row is None:
         add_expect(cfg, a.host, chain, home, plan_end, plan.get("owner") or "", fresh)
+    elif str(row.get("note") or "").startswith(STOPPED):     # stopped by hand before, started again
+        update_expect(cfg, a.host, chain, home=home, plan_end=plan_end, owner=plan.get("owner") or "", note=fresh)
     elif is_refused_note(row.get("note")):
         update_expect(cfg, a.host, chain, home=home, plan_end=plan_end, owner=plan.get("owner") or "",
                       note=fresh + " " + t(cfg, "exp_corrected"))

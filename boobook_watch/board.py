@@ -62,10 +62,14 @@ def gpu_table(cards, T):
         mem = "%.1f/%.0fG" % ((c.get("mem_mb") or 0) / 1024, (c.get("mem_total_mb") or 0) / 1024)
         if c.get("unseen"):
             fo = T("gt_unseen")
-        elif c.get("foreign_mb", 0) > 0 or c.get("foreign_util"):
-            fo = T("gt_foreign", mem=c.get("foreign_mb", 0) / 1024) + (T("gt_foreign_util") if c.get("foreign_util") else "")
         else:
-            fo = "-"
+            parts = []
+            if c.get("foreign_mb", 0) > 0:
+                parts.append(T("gt_foreign", mem=c["foreign_mb"] / 1024))
+            if c.get("unknown_mb", 0) > 0:
+                parts.append(T("gt_unidentified", mem=c["unknown_mb"] / 1024))
+            fo = ", ".join(parts) + (T("gt_foreign_util") if c.get("foreign_util") else "")
+            fo = fo.lstrip("，, ") or "-"
         st = T("gt_bad") if c.get("bad") else (T("gt_free") if c.get("free") else "")
         out.append("| %s · %s | %s%% | %s | %s | %s | %s |" % (c.get("host"), c.get("gpu"), c.get("util"), mem,
                                                             ", ".join(c.get("ours") or []) or "-", fo, st))

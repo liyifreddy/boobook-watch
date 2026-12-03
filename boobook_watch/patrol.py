@@ -78,6 +78,13 @@ def read_hosts(cfg):
     return hosts
 
 
+def stopped_by_hand(e, by_name):
+    """`boobook box stop` was used: the expect note says [stopped], or the chain on the machine has STOP / STOPPED."""
+    if str(e.get("note") or "").startswith("[stopped]"):
+        return True
+    return any(f in ("STOP", "STOPPED") for f in (by_name.get(e["chain"]) or {}).get("flags", []))
+
+
 def read_expect(path, cfg):
     """Which chains should be running. Column order from config, or from a header row naming the columns."""
     cols = list(cfg["patrol"]["expect_columns"])
@@ -293,6 +300,7 @@ def judge_host(host, data, err, expects, cfg, kind=None):
     if pc.get("one_chain_per_host", True) and len(running_chains) > 1:   # one machine, one line of work
         warn.append(T("p_two_chains", host=host, chains=", ".join("%s (%s)" % (n, o) for n, o, _ in running_chains),
                       owner=", ".join(sorted({o for _, o, _ in running_chains}))))
+    expects = [e for e in expects if not stopped_by_hand(e, by_name)]
     for e in expects:   # what should be running
         if e["chain"] not in by_name:
             pe = C.parse_time(e.get("plan_end"), cfg, now)
@@ -418,7 +426,12 @@ def card_rows(data, running_chains, cfg):
                         for a in ours})
         watched = [ch for ch, _, w in running_chains if w is None or i in w]
         names += [ch for ch in watched if not any(x.startswith(ch + "/") for x in names)]
-        other_mb = sum(a.get("mem_mb") or 0 for a in on if not a.get("ours"))
+        other_mb = sum(a.get("mem_mb") or 0 for a in on if not a.get("ours") and a.get("visible", True))
+        # a PID this machine cannot see (a container is handed the host's PIDs) is "unidentified", not foreign;
+        # when one of our chains watches this card it is taken to be our step (as the patrol text says)
+        unknown_mb = sum(a.get("mem_mb") or 0 for a in on if not a.get("ours") and not a.get("visible", True))
+        if watched:
+            unknown_mb = 0
         resid = (g.get("mem_mb") or 0) - floor - sum(a.get("mem_mb") or 0 for a in on)
         foreign, unseen = other_mb, False
         if resid > thr:
@@ -429,9 +442,10 @@ def card_rows(data, running_chains, cfg):
         util = g.get("util") or 0
         foreign_util = util > busy and not names
         rows.append({"gpu": i, "util": g.get("util"), "mem_mb": g.get("mem_mb"), "mem_total_mb": g.get("mem_total_mb"),
-                     "ours": names, "foreign_mb": round(foreign), "foreign_util": foreign_util, "unseen": unseen,
-                     "bad": i in bad,
-                     "free": not (i in bad or names or foreign > thr or foreign_util or unseen or util > busy)})
+                     "ours": names, "foreign_mb": round(foreign), "unknown_mb": round(unknown_mb),
+                     "foreign_util": foreign_util, "unseen": unseen, "bad": i in bad,
+                     "free": not (i in bad or names or foreign > thr or unknown_mb > thr or foreign_util or unseen
+                                  or util > busy)})
     return rows
 
 

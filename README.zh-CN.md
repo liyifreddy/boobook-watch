@@ -58,7 +58,7 @@ cat ~/boobook-deploy/patrol_out/board.md  # 跑着时能看到这条链，大约
 ```
 
 刚才发生了什么：看门狗跑完第 1 步，等它写出完成标志，核过卡空了，再跑第 2 步，最后写 `ALL_DONE`。
-然后故意弄坏它：`boobook box stop --chain hello`，或者删掉一个完成标志再起一次，再跑巡查，板子会写出出了什么事、要你做什么。
+然后故意弄坏它：`boobook box stop --chain hello`，或者删掉一个完成标志再起一次，再跑巡查，板子会写出出了什么事、要你做什么。用 `box stop` 停掉的链算「已停（人为）」，巡查不再等它跑（细节见 [docs/operating.md](docs/operating.md)）。
 `boobook doctor` 列出这台电脑上什么能用（WSL 和容器里列不出 GPU 进程）。
 
 **换成自己的活**：拷一份 `plans/hello.json`，把命令写进 `cmd`，每条命令末尾加 `&& touch "$BOOBOOK_DONE"`（光是退出码 0 不算做完）。

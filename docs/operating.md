@@ -26,6 +26,10 @@ a long run lost the most time and data. These rules come from that run.
 - On a machine about to be released, first stop everything that watches or re-checks it: the chain
   (`boobook-box stop`), timers that would start an upload or a re-check, marker-waiting scripts, a steward
   action that could restart the chain. Otherwise they fire into a half-dead machine, or restart work on it.
+- `boobook-box stop` marks the chain "stopped by hand": where the expect file is on the same computer (local mode,
+  the patrol machine) its row's note becomes `[stopped] …`; on a GPU machine the patrol reads the chain's
+  `STOP` / `STOPPED` flag. Either way the patrol no longer reports it as "should be running". `boobook up` of the same chain
+  turns the note back to started.
 - When you pause something (an upload, an external API), pause the timers and scripts that would trigger it too.
 - Remove the chain's row from the expect file (or acknowledge it) once the machine is gone, so the board does not
   keep reporting "cannot connect".

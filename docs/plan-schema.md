@@ -132,7 +132,8 @@ Pass = exactly `rounds` rounds numbered 1..N, each with exactly the configured s
 `pass_min`; and the fingerprint after the run equal to the one before. Otherwise `fail` (judged, not good enough)
 or `void` (cancelled, readout unreadable, environment changed). A restart continues the same run only while the
 credential is still `pending` for it and the fingerprint is unchanged. `<run dir>/boxes_line.txt` holds the line
-for your machine list. `boobook-intake show` prints the credential on the card.
+for your machine list. `boobook-intake show` prints the credential on the card (JSON on stdout, the machine-list
+line on stderr; `show --json` prints the JSON only).
 
 The intake plan is compared whole with the generated one: any extra key (`on_chain_end`, a step's `fallback` or
 `cwd`, `crash_retries`, ...) refuses it; only `host` may differ. Starting a plan whose run has already ended is

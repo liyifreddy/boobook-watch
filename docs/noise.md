@@ -45,6 +45,7 @@ Per-process SM sampling (`nvidia-smi pmon`) is **not implemented**: the observat
 
 One line per card from the probe's single sample (not an average): utilisation · memory · our chain/step (tagged
 processes and running chains watching the card) · foreign load (listed processes not ours + unlisted residual
-memory; or utilisation above `board.busy_util` with nothing of ours) · bad card. Bad cards come from the machine's
+memory; or utilisation above `board.busy_util` with nothing of ours; a listed PID this machine cannot see is shown
+as "unidentified", and counts as our step when one of our chains watches the card) · bad card. Bad cards come from the machine's
 intake credential (`bad_gpus`; the probe data key `bad_gpus` or a chain status `intake.bad_gpus`). The last line is the
 free-card count; bad cards never count as free.

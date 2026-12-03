@@ -56,6 +56,7 @@ only if `up.send_notify` is true. Patrol commands and relay settings never go to
 | `relay.*` | see file | restricted-key forced command: python path, probe path on machines, allowed directory root, your ssh_config |
 | `up.code_dir` | `~/boobook/code` | where `boobook-up` copies the package on the machine (`~/` = the remote user's home) |
 | `up.send_notify` | `false` | copy `notify` to the machine config; off = sink settings stay on your computer |
+| `up.ssh_timeout_s` | 180 | each ssh / scp step of `boobook up` gives up after this many seconds and says why (sshd sessions full, unreachable) instead of hanging. Events on the machine name it by the alias you gave `up`; each event also carries the machine's own `hostname` |
 | `notify.sinks` | `[]` | optional pushes, see `docs/notify/` |
 
 ## Agent steward (`steward`, off by default)

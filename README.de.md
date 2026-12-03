@@ -79,7 +79,8 @@ cat ~/boobook-deploy/patrol_out/board.md  # die Kette während sie läuft, nach 
 Was gerade passiert ist: Der Watchdog hat Schritt 1 ausgeführt, auf sein *Done-Flag* gewartet, geprüft, dass die
 GPU frei ist, Schritt 2 ausgeführt und `ALL_DONE` geschrieben. Jetzt absichtlich kaputt machen – `boobook box stop
 --chain hello`, oder ein Done-Flag löschen und neu starten – und den Rundgang laufen lassen: Die Tafel sagt, was
-passiert ist und was du tun musst. `boobook doctor` zeigt, was auf diesem Rechner geht (WSL und Container können
+passiert ist und was du tun musst. Eine mit `box stop` angehaltene Kette gilt als von Hand gestoppt: Der
+Rundgang erwartet sie nicht mehr (Details: [docs/operating.md](docs/operating.md)). `boobook doctor` zeigt, was auf diesem Rechner geht (WSL und Container können
 keine GPU-Prozesse auflisten).
 
 **Eigene Jobs:** `plans/hello.json` kopieren, die Befehle in `cmd` eintragen und jeden mit

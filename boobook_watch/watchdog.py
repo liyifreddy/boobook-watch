@@ -122,6 +122,7 @@ class Watchdog:
         self.status_path = os.path.join(self.home, "status.json")
         self.events_path = os.path.join(self.home, "events.log")
         self.box = p.get("host") or p.get("box") or self.cfg.get("host") or P.hostname()
+        self.hostname = P.hostname()       # events carry both: the alias above (what the board uses) and this
         self.gpus = p.get("gpus", [0])
         bad = steps_preflight(p, self.cfg, check_done_dir=True)      # the same check as start, for a direct `run`
         if bad:
@@ -266,8 +267,8 @@ class Watchdog:
         self.alert_seen[key] = [rec[0] if rec else now, now, (rec[2] + 1) if rec else 1]
         see = see or self.events_path
         text = self.T("alert_line", host=self.box, chain=self.chain, step=step, what=what, did=did, todo=todo, see=see)
-        j = {"ts": self.iso(now), "epoch": int(now), "level": level, "kind": kind, "box": self.box, "chain": self.chain,
-             "step": step, "what": what, "did": did, "todo": todo, "see": see, "text": text,
+        j = {"ts": self.iso(now), "epoch": int(now), "level": level, "kind": kind, "box": self.box, "hostname": self.hostname,
+             "chain": self.chain, "step": step, "what": what, "did": did, "todo": todo, "see": see, "text": text,
              "owner": self.plan.get("owner"), "exp_id": self.plan.get("exp_id")}
         self.last_alert = dict(j, repeat=1)
         line = "%s · %s · %s\t%s\n" % (C.hm(now, self.cfg), level, text, json.dumps(j, ensure_ascii=False))
@@ -283,8 +284,8 @@ class Watchdog:
 
     def info(self, kind, what):
         now = time.time()
-        j = {"ts": self.iso(now), "epoch": int(now), "level": "·", "kind": kind, "box": self.box, "chain": self.chain,
-             "step": (self.cur or {}).get("name", "-"), "what": what}
+        j = {"ts": self.iso(now), "epoch": int(now), "level": "·", "kind": kind, "box": self.box, "hostname": self.hostname,
+             "chain": self.chain, "step": (self.cur or {}).get("name", "-"), "what": what}
         self.put(self.events_path, "%s · · %s\t%s\n" % (C.hm(now, self.cfg), self.T("info_line", host=self.box, chain=self.chain,
                                                                                     what=what), json.dumps(j, ensure_ascii=False)), "a")
 
@@ -1435,10 +1436,26 @@ def cmd_start(a, cfg):
     return 0
 
 
+def mark_expect_stopped(chain, cfg, by=None):
+    """A chain stopped by hand is no longer "should be running": where the expect file is on this computer
+    (local mode, or the patrol machine), its row's note becomes "[stopped] ..." so the patrol stops reporting it.
+    On a GPU machine without the expect file nothing is written; the patrol then reads the STOP / STOPPED flag."""
+    path = (cfg.get("patrol") or {}).get("expect_file")
+    if not path or not os.path.exists(path):
+        return "missing"
+    from . import up as U
+    note = "%s %s" % (U.STOPPED, t(cfg, "exp_stopped", when=C.hm(time.time(), cfg), by=by or "?"))
+    r = U.update_expect(cfg, None, chain, note=note)
+    if r == "updated":
+        print(t(cfg, "stop_expect_marked", chain=chain))
+    return r
+
+
 def cmd_stop(a, cfg):
     home = chain_home(a, cfg)
     with open(os.path.join(home, "STOP"), "w") as f:
         f.write("stop by %s %s\n" % (a.by or "?", C.iso(time.time(), cfg)))
+    mark_expect_stopped(a.chain, cfg, a.by)
     try:
         with open(os.path.join(home, "watchdog.pid")) as f:
             wpid = int(f.read().strip())

@@ -6,6 +6,12 @@ First release, merged from the two copies that were in use: the field-tested wat
 that added card intake and the noise floor.
 
 ### Added
+- **After the remote trial.** Free-card table: a GPU process whose PID this machine cannot see shows as
+  "unidentified", and counts as our step when one of our chains watches the card. Events name the machine by the
+  alias given to `boobook up` and also carry its `hostname`. `box stop` marks the chain stopped by hand (expect note
+  `[stopped]`, or the machine's STOP / STOPPED flag), so the patrol no longer reports it as should-be-running.
+  `intake show` prints only JSON on stdout (`--json`: no summary line at all). `boobook up` gives up on a hung ssh
+  after `up.ssh_timeout_s` (180) and says why.
 - **Steward hardening.** Action values may not start with `-` or contain `..`; absolute paths only under
   `watch_home` or the deploy directory; `steward.action_max_per_round` (default 2). The agent gets
   `board_steward.md` / `last_steward.json`, where other processes' command lines are removed.

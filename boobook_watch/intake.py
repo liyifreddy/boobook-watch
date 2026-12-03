@@ -860,7 +860,8 @@ def main(argv=None):
     x.add_argument("--out")
     x = sp.add_parser("check")
     x.add_argument("plan")
-    sp.add_parser("show")
+    x = sp.add_parser("show")
+    x.add_argument("--json", action="store_true", help="only the credential JSON on stdout (for a pipe)")
     sp.add_parser("fingerprint")
     a = ap.parse_args(argv)
     cfg = C.load(a.config)
@@ -889,7 +890,10 @@ def main(argv=None):
         print("no intake credential in %s" % intake_dir(home))
         return 1
     print(json.dumps(cred, ensure_ascii=False, indent=1))
-    print(boxes_line(cred))
+    # the machine-list line is for a person: on stderr, so `show | json parser` gets JSON only; --json drops it
+    if not a.json:
+        sys.stdout.flush()
+        print(boxes_line(cred), file=sys.stderr)
     sys.stdout.flush()
     return 0 if cred.get("state") == "pass" else 1
 
