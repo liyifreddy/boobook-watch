@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2 (2026-12-09)
+
+### Fixed
+- `boobook up` and `boobook doctor --host` check every file of a directory in `up.files`, not only the directory:
+  a file deleted inside a deployed directory is reported and sent again.
+- `boobook intake plan HOST` without the intake section configured prints one line (which key is missing, where to
+  set it) and exits 2 instead of a traceback.
+- `config.py`: two comments in the `up` defaults were on the wrong line.
+
+### Documentation
+- README (en / de / zh-CN): the Limits and "what the local tests do not cover" lines now say what was tried on real
+  machines and what was not.
+
 ## 0.1.1 (2026-12-09)
 
 Documentation only: README install and status lines.

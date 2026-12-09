@@ -9,8 +9,10 @@ What goes over:
   * the plan and the machine config of this chain -> <up.code_dir>/plans/
 
 Before sending, one short ssh asks the machine for the hash of what it got last time and which deployed paths
-are missing. If the hash is the same and nothing is missing, only the plan and its config are sent; otherwise
-the package and up.files go too (so a file deleted on the machine is put back on the spot). The packed stream is
+are missing. A deployed path is every file the package and up.files put there: for a directory in up.files each
+file in it is checked, not only the directory. If the hash is the same and nothing is missing, only the plan and its
+config are sent; otherwise the package and up.files go too (so a file deleted on the machine, also one inside a
+deployed directory, is put back on the spot). The packed stream is
 unpacked in a temporary directory there and copied into place, then the new hash is written to
 <up.code_dir>/.boobook_pack.sha. One line says what was sent, how big and how long it took.
 """
@@ -117,9 +119,19 @@ def code_hash(cfg, files=None):
 
 
 def must_exist(cfg):
-    """Remote paths a complete deploy has: the package's __init__.py and every up.files target."""
+    """Remote paths a complete deploy has: the package's __init__.py and every file of every up.files entry
+    (a directory entry gives each file in it, so one deleted inside it is noticed)."""
     code = (cfg.get("up") or {}).get("code_dir") or "~/boobook/code"
-    return [code.rstrip("/") + "/boobook_watch/__init__.py"] + [to for to, _ in entries(cfg)[1:] if to]
+    out = [code.rstrip("/") + "/boobook_watch/__init__.py"]
+    for to, src in entries(cfg)[1:]:
+        if not to:
+            continue
+        files = _walk(src) if os.path.exists(src) else []
+        if not files or os.path.isfile(src):
+            out.append(to)
+        else:
+            out.extend(to + "/" + rel.replace(os.sep, "/") for rel, _ in files)
+    return out
 
 
 def probe_cmd(cfg):

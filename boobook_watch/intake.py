@@ -867,7 +867,13 @@ def main(argv=None):
     cfg = C.load(a.config)
     home = os.path.expanduser(cfg["watch_home"])
     if a.cmd == "plan":
-        plan = make_plan(cfg, a.host, new_run_id(a.host))
+        try:
+            plan = make_plan(cfg, a.host, new_run_id(a.host))
+        except ValueError as e:
+            where = cfg.get("_path") or "your config"
+            print("boobook intake plan: %s. Set it in the \"intake\" section of %s (see docs/config.md)."
+                  % (e, where), file=sys.stderr)
+            return 2
         # always under the deploy directory (where the config is), never wherever the shell happens to be
         base = os.path.dirname(cfg["_path"]) if cfg.get("_path") else os.getcwd()
         out = os.path.expanduser(a.out) if a.out else os.path.join("plans", "%s.json" % plan["chain"])

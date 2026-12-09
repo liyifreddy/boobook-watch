@@ -142,11 +142,14 @@ Tests run offline on one Linux computer, need no GPU and use the example config;
 fakes. They pin the design constraints: the probe is read-only, the relay trusts terminal state only, the relay
 key refuses everything but the probe, leftover processes are swept, and the tree contains no private data.
 
-**What the local tests do not cover:** a real chain on a rented GPU machine (real `nvidia-smi`, real ssh /
-scp, container PID namespaces, provider shutdowns) and a relay patrol over the network. The sweep, the
-preflight and the restart rules have been checked on fake `/proc` trees and one short two-step chain on one
-rented machine; before you trust the release on a fleet, run one full chain on one rented machine and one
-relay round against it.
+**What the local tests do not cover:** real `nvidia-smi`, real ssh / scp, container PID namespaces, provider
+shutdowns and a relay patrol over the network. **Tried on real machines so far:** two rented single-GPU container
+machines (one NVIDIA L40S, one L40). On the first, a two-step chain started over ssh with `boobook up` ran to
+ALL_DONE, `boobook box stop` stopped a chain within one round, the ssh patrol board and its free-card table matched
+the machine, GPU memory under host PIDs the container cannot see showed as unidentified, and the intake check
+passed 4/4; on the second, the intake hardware check and a 60 s CUDA load passed. Not tried yet: a relay patrol over
+the network, a provider shutdown, many machines at once. Before you trust the release on a fleet, run one full chain
+on one of your machines and one relay round against it.
 
 ## ⚠️ Limits
 
@@ -155,7 +158,9 @@ relay round against it.
 - Inside containers GPU PIDs may belong to the host namespace; such memory is shown as "unidentified" and is not
   counted as contention while one of your chains watches that card. GPU memory is judged per card.
 - It cannot shut a machine down unless you give it a command (`on_chain_end`).
-- The intake and noise-floor modules are new in this release and have not had an independent code review yet.
+- The intake and noise-floor modules have been through independent code reviews; on real machines the intake check
+  has run on the two machines above, and the noise floor only saw a card where it could not set a baseline (marked
+  "unseen").
 
 ## 📄 License
 

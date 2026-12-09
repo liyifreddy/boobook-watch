@@ -103,6 +103,20 @@ class Deploy(Base):
         self.assertTrue(os.path.exists(os.path.join(self.card, "bb/proto/collect.sh")))
         self.assertIn("bb/proto", out)
 
+    def test_file_deleted_inside_deployed_dir_is_sent_again(self):
+        cfg, path = self.cfg()
+        self.up(path, self.plan())
+        os.remove(os.path.join(self.card, "bb/proto/collect.sh"))
+        lines, bad = DOC.host_report(cfg, ["box"], runner=self.runner)
+        self.assertTrue(bad)
+        self.assertTrue(any("bb/proto/collect.sh" in x for x in lines), lines)
+        rc, out = self.up(path, self.plan("c2"))
+        self.assertEqual(rc, 0)
+        self.assertIn("bb/proto/collect.sh", out)
+        self.assertTrue(os.path.exists(os.path.join(self.card, "bb/proto/collect.sh")))
+        lines, bad = DOC.host_report(cfg, ["box"], runner=self.runner)
+        self.assertFalse(bad, lines)
+
     def test_changed_local_file_is_sent(self):
         _, path = self.cfg()
         self.up(path, self.plan())
@@ -235,3 +249,19 @@ class ExpectEnded(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IntakePlanUnconfigured(Base):
+    def test_clean_message_and_nonzero_exit(self):
+        _, path = self.cfg()
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = IN.main(["--config", path, "plan", "box"])
+        self.assertNotEqual(rc, 0)
+        msg = err.getvalue()
+        self.assertNotIn("Traceback", msg)
+        self.assertIn("intake.collect_cmd", msg)
+        self.assertIn(path, msg)
+        self.assertEqual(len(msg.strip().splitlines()), 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "plans")))

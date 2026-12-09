@@ -152,12 +152,15 @@ scp werden durch Attrappen ersetzt. Sie halten die Designgrenzen fest: Die Sonde
 Endzuständen, der Relay-Schlüssel verweigert alles außer der Sonde, übrig gebliebene Prozesse werden beseitigt,
 und der Baum enthält keine privaten Daten.
 
-**Was die lokalen Tests nicht abdecken:** eine echte Kette auf einer gemieteten GPU-Maschine (echtes
-`nvidia-smi`, echtes ssh / scp, PID-Namensräume in Containern, Abschaltungen durch den Anbieter) und ein
-Relay-Rundgang übers Netz. Aufräumen, Vorprüfung und Neustartregeln wurden auf nachgebauten `/proc`-Bäumen und
-mit einer kurzen Kette aus zwei Schritten auf einer gemieteten Maschine geprüft; bevor du dem Release eine ganze
-Flotte anvertraust, lass eine vollständige Kette auf einer gemieteten Maschine und einen Relay-Rundgang dagegen
-laufen.
+**Was die lokalen Tests nicht abdecken:** echtes `nvidia-smi`, echtes ssh / scp, PID-Namensräume in Containern,
+Abschaltungen durch den Anbieter und ein Relay-Rundgang übers Netz. **Bisher auf echten Maschinen ausprobiert:** zwei
+gemietete Container-Maschinen mit je einer GPU (eine NVIDIA L40S, eine L40). Auf der ersten lief eine per ssh mit
+`boobook up` gestartete Kette aus zwei Schritten bis ALL_DONE, `boobook box stop` stoppte eine Kette innerhalb einer
+Runde, das Patrol-Board über ssh und seine Tabelle freier Karten passten zur Maschine, GPU-Speicher unter Host-PIDs,
+die der Container nicht sieht, wurde als nicht zuordenbar angezeigt, und der Kartencheck bestand 4/4; auf der zweiten
+bestanden der Hardware-Teil des Kartenchecks und 60 s CUDA-Last. Noch nicht ausprobiert: ein Relay-Rundgang übers
+Netz, eine Abschaltung durch den Anbieter, viele Maschinen zugleich. Bevor du dem Release eine ganze Flotte
+anvertraust, lass eine vollständige Kette auf einer deiner Maschinen und einen Relay-Rundgang dagegen laufen.
 
 ## ⚠️ Grenzen
 
@@ -167,7 +170,9 @@ laufen.
   zugeordnet" und zählt nicht als Konkurrenz, solange eine deiner Ketten diese Karte bewacht. GPU-Speicher wird
   pro Karte beurteilt.
 - Abschalten kann es eine Maschine nur, wenn du ihm einen Befehl gibst (`on_chain_end`).
-- Die Module Kartencheck und Rauschboden sind in diesem Release neu und hatten noch kein unabhängiges Code-Review.
+- Die Module Kartencheck und Rauschboden haben unabhängige Code-Reviews hinter sich; auf echten Maschinen lief der
+  Kartencheck auf den beiden Maschinen oben, der Rauschboden sah nur eine Karte, auf der er keine Basislinie setzen
+  konnte (markiert als „unseen“).
 
 ## 📄 Lizenz
 

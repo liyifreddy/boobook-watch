@@ -113,11 +113,11 @@ DEFAULTS = {
         "local_stale_min": 60,              # local patrol silent longer than this -> ⚠️ on the relay board
     },
     "up": {"code_dir": "~/boobook/code",   # on the machine; "~/" = the remote user's home
-           "send_notify": False,
-           "ssh_timeout_s": 180,
+           "send_notify": False,           # copy notify.sinks into the machine's config (off: secrets stay on your computer)
+           "ssh_timeout_s": 180,           # each ssh / scp of boobook up gives up after this (a hung session says why)
            # extra files a chain needs on the machine, sent with the package by boobook up (deploy.py), e.g. the
            # intake protocol: [{"from": "proto", "to": "~/boobook/proto"}]; "from" is relative to this config's directory
-           "files": []},          # each ssh / scp of boobook up gives up after this (a hung session says why)          # copy notify.sinks into the machine's config (off: secrets stay on your computer)
+           "files": []},
     "notify": {"sinks": []},                # default: nothing is pushed; events.log is always written
     # optional agent steward after each patrol round (steward.py, docs/steward.md): off = the patrol is unchanged
     "steward": {

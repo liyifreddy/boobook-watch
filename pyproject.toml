@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "boobook-watch"
-version = "0.1.1"
+version = "0.1.2"
 description = "Keep unattended GPU job chains moving, and make sure someone knows when they stop."
 readme = "README.md"
 requires-python = ">=3.9"
