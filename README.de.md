@@ -9,7 +9,9 @@
 
 🌐 [English](README.md) · [中文](README.zh-CN.md) · **Deutsch**
 
-> Status: **0.1.0 Release Candidate.** Noch nicht auf PyPI und in keinem öffentlichen Repository. Schnittstellen können sich noch ändern.
+[![PyPI](https://img.shields.io/pypi/v/boobook-watch)](https://pypi.org/project/boobook-watch/)
+
+> Schnittstellen können sich noch ändern.
 > Maßgeblich ist die englische Fassung. (Übersetzung: Entwurf, noch nicht geprüft.)
 
 boobook-watch ist für kleine Teams, die GPU-Maschinen mieten und mehrstufige Jobs (Daten erzeugen → trainieren →
@@ -68,7 +70,8 @@ und zeige mit `--config` darauf. `examples/` enthält dieselben Dateien mit erfu
 ## 🚀 Start in fünf Minuten (eine Linux-GPU-Maschine, ohne ssh)
 
 ```bash
-pip install .                             # in diesem Verzeichnis; Python ≥ 3.9, sonst wird nichts installiert
+pip install boobook-watch                 # Python ≥ 3.9, sonst wird nichts installiert
+                                          # (aus einem Checkout dieses Repos: pip install .)
 boobook init                              # erkennt GPU, Platten und Zeitzone, stellt ≤ 4 Fragen,
                                           # schreibt ~/boobook-deploy/ mit Konfiguration und einem Demo-Plan aus zwei Schritten
 boobook up local ~/boobook-deploy/plans/hello.json   # startet den Watchdog und registriert die Kette als erwartet

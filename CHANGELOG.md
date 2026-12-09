@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-09)
+
+Documentation only: README install and status lines.
+
 ## 0.1.0 (2026-12-09)
 
 First release, merged from the two copies that were in use: the field-tested watchdog / patrol and the copy

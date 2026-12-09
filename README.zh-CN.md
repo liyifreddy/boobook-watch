@@ -9,9 +9,9 @@
 
 🌐 [English](README.md) · **中文** · [Deutsch](README.de.md)
 
-[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
+[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml) [![PyPI](https://img.shields.io/pypi/v/boobook-watch)](https://pypi.org/project/boobook-watch/)
 
-> 状态：**0.1.0 候选版**。还没发 PyPI、没进公开仓，接口可能还会变。英文说明为准。
+> 接口可能还会变。英文说明为准。
 
 给租 GPU 机器、夜里跑多步任务（造数据 → 训练 → 评测）的小团队用。唯一目标：**机器不能空着计费而没人知道。**
 GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip install`），默认不往外推任何消息，不依赖任何在线服务。
@@ -48,8 +48,8 @@ GPU 机器上只用 Python 标准库（拷一个目录就能用，不用 `pip in
 ## 🚀 5 分钟上手（一台 Linux GPU 机器，不用 ssh）
 
 ```bash
-pip install .                             # 在本目录里；Python ≥ 3.9，不装别的包
-                                          # （发到 PyPI 后：pip install boobook-watch）
+pip install boobook-watch                 # Python ≥ 3.9，不装别的包
+                                          # （从本仓检出装：pip install .）
 boobook init                              # 探测 GPU、盘、时区，最多问 4 个问题，
                                           # 生成 ~/boobook-deploy/：配置 + 一条两步的示例链
 boobook up local ~/boobook-deploy/plans/hello.json   # 起看门狗，同时登记「这条链应该在跑」

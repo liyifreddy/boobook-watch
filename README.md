@@ -9,9 +9,9 @@
 
 🌐 **English** · [中文](README.zh-CN.md) · [Deutsch](README.de.md)
 
-[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml)
+[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml) [![PyPI](https://img.shields.io/pypi/v/boobook-watch)](https://pypi.org/project/boobook-watch/)
 
-> Status: **0.1.0 release candidate.** Not yet on PyPI or a public repository. Interfaces may still change.
+> Interfaces may still change.
 
 boobook-watch is for small teams that rent GPU machines and run multi-step jobs (generate → train →
 evaluate) while nobody is watching. Its one goal: **a machine must never sit idle and billed without anyone
@@ -68,8 +68,8 @@ the hosts list and the patrol output hold real machine names: put them in a dire
 ## 🚀 Five-minute start (one Linux GPU machine, no ssh)
 
 ```bash
-pip install .                             # in this directory; Python ≥ 3.9, nothing else is installed
-                                          # (once on PyPI: pip install boobook-watch)
+pip install boobook-watch                 # Python ≥ 3.9, nothing else is installed
+                                          # (from a checkout of this repo: pip install .)
 boobook init                              # detects GPU, disks and time zone, asks ≤ 4 questions,
                                           # writes ~/boobook-deploy/ with a config and a two-step demo plan
 boobook up local ~/boobook-deploy/plans/hello.json   # starts the watchdog and registers the chain as expected
