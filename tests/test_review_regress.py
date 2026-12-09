@@ -1,5 +1,5 @@
 """Regression tests from the first independent review's counterexamples (H5, M1, M3, M4, L1) that
-test_kai040_fixes.py does not already cover. Each asserts the FIXED behaviour: red here = the problem is back."""
+test_review_fixes.py does not already cover. Each asserts the FIXED behaviour: red here = the problem is back."""
 import json
 import os
 import subprocess
