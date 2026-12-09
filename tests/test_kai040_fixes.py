@@ -201,7 +201,7 @@ class M2EarlyCopyFailureRegistered(Base):
         plan, path = card.ordinary()
 
         def runner(cmd, **kw):
-            if cmd[0] == "scp":
+            if kw.get("input"):
                 raise subprocess.CalledProcessError(1, cmd)
             return subprocess.CompletedProcess(cmd, 0, "", "")
         import io

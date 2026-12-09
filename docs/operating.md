@@ -59,3 +59,25 @@ most of the saved money is.
 
 - Keep its action list short and every action safe to repeat; a release is never a steward action.
 - Read its journal (`steward.md`) with the board history each morning. See `docs/steward.md`.
+
+## 7 · Clear the expect file of chains that have ended
+A row of the expect file means "should be running". A chain that finished, failed or was stopped is never
+reported as missing (the patrol sees ALL_DONE / CHAIN_FAIL / STOPPED, or the note starts with `[done]`,
+`[failed]`, `[stopped]` or `[refused]`; with `patrol.mark_ended` on it writes those markers itself). To remove
+such rows:
+
+```
+boobook expect list                 # every row: should-run, or why it is finished
+boobook expect prune --dry-run      # what would go
+boobook expect prune                # asks, copies the file to expect.tsv.bak-<time>, then removes those lines
+boobook expect prune --yes          # the same without asking (scripts)
+```
+
+A row counts as finished when its note carries one of the markers above or the last patrol round
+(`patrol_out/last.json`) saw the chain ended on its machine. Comment lines, the header and every other row stay
+byte for byte. Run a patrol round first if you want the newest machine state to count.
+
+## 8 · Is the deploy on a machine complete?
+`boobook doctor --host H` (repeatable) asks H over ssh whether the package and every `up.files` target are there
+and whether the code is the same as on this computer (by hash). Anything missing or changed is sent by the next
+`boobook up H …`.

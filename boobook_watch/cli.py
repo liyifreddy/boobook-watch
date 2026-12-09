@@ -6,6 +6,7 @@
   patrol    read the machines, write the board; exit 0 / 1 / 2
   box       on a machine: start / run / stop / ack / show a chain
   board     print the board
+  expect    list the expect file / prune rows of chains that have ended
   intake    card intake check
   relay     patrol from an always-on small machine
   snapshot  one machine snapshot
@@ -25,7 +26,7 @@ if __package__ in (None, ""):
     __package__ = "boobook_watch"
 
 COMMANDS = {"init": "init", "doctor": "doctor", "up": "up", "patrol": "patrol", "box": "watchdog",
-            "board": "board", "intake": "intake", "relay": "relay", "snapshot": "snapshot", "done": "done", "steward": "steward",
+            "board": "board", "expect": "expect", "intake": "intake", "relay": "relay", "snapshot": "snapshot", "done": "done", "steward": "steward",
             "release": "release", "external": "external"}
 
 
@@ -58,6 +59,7 @@ up = _alias("up")
 patrol = _alias("patrol")
 box = _alias("box")
 board = _alias("board")
+expect = _alias("expect")
 intake = _alias("intake")
 relay = _alias("relay")
 snapshot = _alias("snapshot")

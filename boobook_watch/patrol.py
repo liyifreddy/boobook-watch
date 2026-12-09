@@ -300,7 +300,10 @@ def judge_host(host, data, err, expects, cfg, kind=None):
     if pc.get("one_chain_per_host", True) and len(running_chains) > 1:   # one machine, one line of work
         warn.append(T("p_two_chains", host=host, chains=", ".join("%s (%s)" % (n, o) for n, o, _ in running_chains),
                       owner=", ".join(sorted({o for _, o, _ in running_chains}))))
-    expects = [e for e in expects if not stopped_by_hand(e, by_name)]
+    # only rows that still mean "should be running": not stopped by hand, not marked ended, not ended on the machine
+    from . import expect as EX
+    expects = [e for e in expects if not stopped_by_hand(e, by_name) and not EX.note_marker(e.get("note"))
+               and not (e["chain"] in by_name and EX.chain_ending(by_name[e["chain"]]))]
     for e in expects:   # what should be running
         if e["chain"] not in by_name:
             pe = C.parse_time(e.get("plan_end"), cfg, now)
@@ -478,6 +481,12 @@ def run_round(cfg, hosts=None, extra_homes=(), mode="stdin", runner=subprocess.r
         rec["acks"] += [a for a in r["acks"] if a not in rec["acks"]]
         if "cards" in r:
             rec.setdefault("cards", []).extend(dict(x, host=h) for x in r["cards"])
+    if cfg["patrol"].get("mark_ended"):   # optional: write [done] / [failed] / [stopped] into the expect rows of ended chains
+        from . import expect as EX
+        try:
+            EX.mark_ended(cfg, probes)
+        except OSError as e:
+            rec["warn"].append(t(cfg, "exp_mark_fail", err=e))
     for h in skipped:
         rec["paras"].append([t(cfg, "p_not_patrolled", host=h,
                                chains=", ".join(e["chain"] for e in exp if e["host"] == h))])

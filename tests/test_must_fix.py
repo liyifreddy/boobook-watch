@@ -19,7 +19,7 @@ import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
-from helpers import ROOT, chain_dir, events, make_cfg, set_gpu, start_watchdog, status, tmpdir, wait_for, write_plan
+from helpers import ROOT, chain_dir, packed, events, make_cfg, set_gpu, start_watchdog, status, tmpdir, wait_for, write_plan
 
 from boobook_watch import config as C
 from boobook_watch import patrol as PT
@@ -87,9 +87,10 @@ class UpEntry(Base):
 
         def runner(cmd, **kw):
             calls.append(list(cmd))
-            if cmd[0] == "scp" and cmd[-2].endswith(".config.json"):
-                with open(cmd[-2], encoding="utf-8") as f:
-                    copied["cfg"] = json.load(f)
+            for k, v in packed(kw).items():
+                copied.setdefault("files", []).append(k)
+                if k.endswith(".config.json"):
+                    copied["cfg"] = json.loads(v)
             if cmd[0] == "ssh" and " start " in cmd[-1]:
                 return subprocess.CompletedProcess(cmd, start_rc, start_out, "boom" if start_rc else "")
             return subprocess.CompletedProcess(cmd, 0, "", "")
@@ -116,8 +117,8 @@ class UpEntry(Base):
         self.assertNotIn(".json.json", start)
         self.assertNotIn("'~/", start, "a quoted ~ is not expanded by the remote shell")
         self.assertIn('"$HOME"/', start)
-        plan_scp = [c for c in calls if c[0] == "scp" and c[-2] == self.pp][0]
-        self.assertTrue(plan_scp[-1].endswith(":boobook/code/plans/c.json"), plan_scp[-1])
+        _, _, copied = self.run_up(self.cfg_path, self.pp)
+        self.assertIn("H/boobook/code/plans/c.json", copied["files"])
 
     def test_machine_gets_its_config(self):
         rc, calls, copied = self.run_up(self.cfg_path, self.pp)

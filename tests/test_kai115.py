@@ -11,7 +11,7 @@ import time
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 
-from helpers import make_cfg, write_plan  # noqa: F401
+from helpers import make_cfg, packed, write_plan  # noqa: F401
 
 from boobook_watch import board as B
 from boobook_watch import config as C
@@ -76,9 +76,9 @@ class MachineName(Base):
         sent = {}
 
         def runner(argv, **kw):
-            if argv[0] == "scp" and argv[-2].endswith(".config.json"):
-                with open(argv[-2]) as f:
-                    sent.update(json.load(f))
+            for k, v in packed(kw).items():
+                if k.endswith(".config.json"):
+                    sent.update(json.loads(v))
 
             class R:
                 returncode, stdout, stderr = 0, "", ""

@@ -11,8 +11,9 @@
    start is corrected in place ("[started] … (refused before, corrected)"). The bracketed marker is what
    the code reads; the words after it come from i18n. The done flag's directory is NOT looked at
    here — these paths belong to the other machine; that check runs there, in `start`;
-2. copy the boobook_watch package, the plan and a machine config to HOST:<up.code_dir> (scp -r, through your
-   ssh config). The machine config holds only what the watchdog reads (time zone, watch_home, disks,
+2. copy the boobook_watch package, up.files (e.g. the intake protocol scripts), the plan and a machine config
+   to HOST:<up.code_dir> as one packed stream over one ssh (deploy.py; code the machine already has, by hash,
+   is skipped, a missing deployed path is sent again on the spot). The machine config holds only what the watchdog reads (time zone, watch_home, disks,
    watchdog switches such as legacy_state_words, GPU backend); patrol commands, relay settings and
    notify secrets stay on your computer unless up.send_notify is true;
 3. `boobook-box --config <that file> start` there: it returns 0 only after the watchdog has registered.
@@ -39,6 +40,7 @@ if __package__ in (None, ""):
     __package__ = "boobook_watch"
 
 from . import config as C          # noqa: E402
+from . import deploy as D          # noqa: E402
 from . import first_episode as FE  # noqa: E402
 from . import intake as IN         # noqa: E402
 from . import patrol as PT         # noqa: E402
@@ -146,13 +148,6 @@ def remote_dir(path):
     return shlex.quote(path)
 
 
-def scp_dir(path):
-    """scp form: a remote path without a leading '/' is relative to the remote home."""
-    if path in ("~", "~/"):
-        return "."
-    return path[2:] if path.startswith("~/") else path
-
-
 def _paths(chain):
     return "plans/%s.json" % chain, "plans/%s.config.json" % chain
 
@@ -204,25 +199,27 @@ def copy(a, cfg, plan, runner, registered=True):
     if is_local(cfg, a.host):
         return copy_local(a, cfg, plan)
     chain = plan["chain"]
-    code = cfg["up"]["code_dir"]
-    ssh = list(cfg["patrol"]["ssh"])
-    scp = ["scp", "-q"] + [x for x in ssh[1:]]      # same -o options as ssh
-    pkg = os.path.dirname(os.path.abspath(__file__))
+    code = cfg["up"]["code_dir"].rstrip("/")
     rcfg = C.remote_config(cfg, plan)
     # events on the machine use the alias the patrol and the expect file use (not the card's own hostname),
     # unless the plan names one; the watchdog adds the hostname to each event as a second field
     rcfg["host"] = a.host
     plan_rel, cfg_rel = _paths(chain)
+    bad = D.check_entries(cfg)
+    if bad:
+        why = "; ".join(bad)
+        if not registered:
+            return refuse(cfg, a.host, chain, why, plan.get("watch_home") or cfg["watch_home"])
+        print("\u26d4 " + why, file=sys.stderr)
+        return 2
     try:
         with tempfile.TemporaryDirectory(prefix="boobook_up_") as td:
             cfg_local = os.path.join(td, chain + ".config.json")
             with open(cfg_local, "w", encoding="utf-8") as f:
                 json.dump(rcfg, f, ensure_ascii=False, indent=1)
-            to = ssh_timeout(cfg)
-            runner(ssh + [a.host, "mkdir -p %s/plans" % remote_dir(code)], check=True, timeout=to)
-            runner(scp + ["-r", pkg, "%s:%s/" % (a.host, scp_dir(code))], check=True, timeout=to)
-            runner(scp + [a.plan, "%s:%s/%s" % (a.host, scp_dir(code), plan_rel)], check=True, timeout=to)
-            runner(scp + [cfg_local, "%s:%s/%s" % (a.host, scp_dir(code), cfg_rel)], check=True, timeout=to)
+            # one packed stream over one ssh; code the machine already has (same hash, nothing missing) is skipped
+            D.send(cfg, a.host, [(code + "/" + plan_rel, a.plan), (code + "/" + cfg_rel, cfg_local)],
+                   runner, ssh_timeout(cfg), say=print, t=lambda k, **kw: t(cfg, k, **kw))
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as e:
         ssh_hint(cfg, a.host, e)
         if not registered:          # the early path registers nothing before this: the refusal is the row

@@ -81,6 +81,7 @@ What you just saw: the watchdog ran step 1, waited for its *done flag*, checked 
 and wrote `ALL_DONE`. Now break it on purpose — `boobook box stop --chain hello`, or delete a done flag and
 start again — and run the patrol: the board says what happened and what you must do. A chain stopped with
 `box stop` counts as stopped by hand: the patrol no longer expects it to run (details: [docs/operating.md](docs/operating.md)).
+Rows of chains that have ended are cleared with `boobook expect prune` (backup first); `boobook doctor --host H` checks the deploy on a machine ([docs/operating.md](docs/operating.md)).
 `boobook doctor` says what works on this computer (WSL and containers cannot list GPU processes).
 
 **Your own jobs:** copy `plans/hello.json`, put your commands in `cmd`, and end each one with

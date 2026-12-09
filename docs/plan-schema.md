@@ -111,7 +111,8 @@ With `watchdog.require_first_episode: true`, `boobook-up`, `start` and `run` ref
 nor an `exempt` reason, before anything is sent, registered or started.
 
 ## Intake (card admission)
-`boobook-intake plan HOST --out F` writes the only plan of kind `intake` for the configured protocol, with a new
+`boobook-intake plan HOST [--out F]` writes (by default to `<config dir>/plans/<chain>.json`; a relative `F` is
+relative to the config's directory, never to the shell's current directory) the only plan of kind `intake` for the configured protocol, with a new
 `run_id` and a fresh run dir `<watch_home>/_intake/runs/<run_id>/`; start it with `boobook-up HOST F` (or, on
 the card itself, `boobook-box --config C start F`). The card
 accepts it only if it is exactly that plan (commands, starts, rounds, readout, run dir) and the run dir does not

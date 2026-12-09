@@ -851,7 +851,7 @@ def main(argv=None):
     import sys
     from . import config as C
     ap = argparse.ArgumentParser(prog="boobook-intake", description=(
-        "plan HOST [--out F]: write a fresh intake plan (then boobook-up HOST F); "
+        "plan HOST [--out F]: write a fresh intake plan to <config dir>/plans/<chain>.json (a relative --out is relative to the config dir; then boobook-up HOST F); "
         "check PLAN: may this plan start on this card (run on the card); show: this card's credential and its machine-list line"))
     ap.add_argument("--config")
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -868,7 +868,12 @@ def main(argv=None):
     home = os.path.expanduser(cfg["watch_home"])
     if a.cmd == "plan":
         plan = make_plan(cfg, a.host, new_run_id(a.host))
-        out = a.out or "%s.json" % plan["chain"]
+        # always under the deploy directory (where the config is), never wherever the shell happens to be
+        base = os.path.dirname(cfg["_path"]) if cfg.get("_path") else os.getcwd()
+        out = os.path.expanduser(a.out) if a.out else os.path.join("plans", "%s.json" % plan["chain"])
+        if not os.path.isabs(out):
+            out = os.path.join(base, out)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             json.dump(plan, f, ensure_ascii=False, indent=1)
         print(out)

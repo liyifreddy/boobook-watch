@@ -89,6 +89,7 @@ DEFAULTS = {
         "max_lines": 60,
         "out_dir": "patrol_out",
         "one_chain_per_host": True,         # more than one running chain on a machine -> ⚠️ contention, owners named
+        "mark_ended": False,                # true = the patrol writes [done] / [failed] / [stopped] into expect rows of ended chains
         "ended_grace_min": 60,              # a chain ended this long ago with unacknowledged alerts -> one ⚠️ "ack / deregister", not ⛔
         "heartbeat_push": None,             # e.g. ["scp", "-q", "{file}", "relay:boobook/local_patrol.json"]: tell the relay we ran
         # optional checks, all off by default (docs/config.md "Patrol: optional checks")
@@ -113,7 +114,10 @@ DEFAULTS = {
     },
     "up": {"code_dir": "~/boobook/code",   # on the machine; "~/" = the remote user's home
            "send_notify": False,
-           "ssh_timeout_s": 180},          # each ssh / scp of boobook up gives up after this (a hung session says why)          # copy notify.sinks into the machine's config (off: secrets stay on your computer)
+           "ssh_timeout_s": 180,
+           # extra files a chain needs on the machine, sent with the package by boobook up (deploy.py), e.g. the
+           # intake protocol: [{"from": "proto", "to": "~/boobook/proto"}]; "from" is relative to this config's directory
+           "files": []},          # each ssh / scp of boobook up gives up after this (a hung session says why)          # copy notify.sinks into the machine's config (off: secrets stay on your computer)
     "notify": {"sinks": []},                # default: nothing is pushed; events.log is always written
     # optional agent steward after each patrol round (steward.py, docs/steward.md): off = the patrol is unchanged
     "steward": {

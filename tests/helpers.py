@@ -97,3 +97,14 @@ def status(cfg, chain):
 
 def tmpdir():
     return tempfile.mkdtemp(prefix="boobook_test_")
+
+
+def packed(kw):
+    """The files `boobook up` sent in its one packed ssh: {arcname: bytes} (empty when this call sent nothing)."""
+    import io as _io
+    import tarfile as _tar
+    data = kw.get("input")
+    if not data:
+        return {}
+    with _tar.open(fileobj=_io.BytesIO(data), mode="r:gz") as tf:
+        return {m.name: tf.extractfile(m).read() for m in tf.getmembers() if m.isfile()}

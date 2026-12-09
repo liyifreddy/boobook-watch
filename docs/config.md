@@ -49,14 +49,16 @@ only if `up.send_notify` is true. Patrol commands and relay settings never go to
 | `patrol.*_s`, `other_*`, `load_per_cpu` | see file | board thresholds (heartbeat, log, ETA, contention) |
 | `patrol.out_dir` | `patrol_out` | `board.md`, `last.json`, `history/` |
 | `patrol.one_chain_per_host` | `true` | more than one running chain on a machine -> ⚠️ contention naming the owners |
+| `patrol.mark_ended` | `false` | on: each patrol round writes `[done]` / `[failed]` / `[stopped]` (and the time) at the start of the expect note of a chain that has ended on its machine, keeping the old note after `|`. Off or on, an ended chain (ALL_DONE / CHAIN_FAIL / STOPPED, or a marked note) is never reported as "should be running"; `boobook expect prune` clears such rows (docs/operating.md) |
 | `patrol.ended_grace_min` | 60 | a chain that ended longer ago with unacknowledged alerts shows ONE ⚠️ "ACK / deregister" instead of its ⛔ every round |
 | `patrol.heartbeat_push` | `null` | command copying `local_patrol.json` to the relay after each local round (`{file}` = its path) |
 | `relay.local_heartbeat_file` / `local_stale_min` | `null` / 60 | relay: where that file lands; older than this -> ⚠️ "local patrol has not run" |
 | `watchdog.largest_dirs_budget_s` | 10 | when a disk is low, time spent finding its biggest directories (reported, never deleted) |
 | `relay.*` | see file | restricted-key forced command: python path, probe path on machines, allowed directory root, your ssh_config |
-| `up.code_dir` | `~/boobook/code` | where `boobook-up` copies the package on the machine (`~/` = the remote user's home) |
+| `up.code_dir` | `~/boobook/code` | where `boobook-up` copies the package on the machine (`~/` = the remote user's home). The package, `up.files`, the plan and its machine config go as one packed stream over one ssh; a short ssh first asks for the hash of the code sent last time (`<code_dir>/.boobook_pack.sha`) and for missing paths, and when nothing changed only the plan is sent. One line says what was sent, how many KB and how long it took |
+| `up.files` | `[]` | extra files a chain needs on the machine, sent with the package by every `boobook up`: `[{"from": "proto", "to": "~/boobook/proto"}]` (`from` relative to the config's directory). Use it for the intake protocol scripts, so the first intake on a new machine does not fail for a missing script. `boobook doctor --host H` checks that they are there |
 | `up.send_notify` | `false` | copy `notify` to the machine config; off = sink settings stay on your computer |
-| `up.ssh_timeout_s` | 180 | each ssh / scp step of `boobook up` gives up after this many seconds and says why (sshd sessions full, unreachable) instead of hanging. Events on the machine name it by the alias you gave `up`; each event also carries the machine's own `hostname` |
+| `up.ssh_timeout_s` | 180 | each ssh step of `boobook up` gives up after this many seconds and says why (sshd sessions full, unreachable) instead of hanging. Events on the machine name it by the alias you gave `up`; each event also carries the machine's own `hostname` |
 | `notify.sinks` | `[]` | optional pushes, see `docs/notify/` |
 
 ## Agent steward (`steward`, off by default)

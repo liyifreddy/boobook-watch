@@ -137,13 +137,46 @@ def report(cfg, info, cfg_path=None):
     return lines, blocked
 
 
+def host_report(cfg, hosts, runner=subprocess.run):
+    """`doctor --host H`: is the code on H complete (package, up.files) and the same as on this computer?"""
+    from . import deploy as D
+    T = lambda k, **kw: t(cfg, k, **kw)   # noqa: E731
+    lines, blocked = [], False
+    for b in D.check_entries(cfg):
+        lines.append("\u26d4 " + b)
+        blocked = True
+    for h in hosts:
+        try:
+            ok, last, sha, missing = D.doctor_host(cfg, h, runner)
+        except (OSError, subprocess.SubprocessError) as e:
+            lines.append("\u26d4 " + T("doc_host_unreachable", host=h, err=e))
+            blocked = True
+            continue
+        if ok:
+            lines.append("\u2705 " + T("doc_host_ok", host=h, sha=sha))
+            continue
+        blocked = True
+        for p in missing:
+            lines.append("\u26d4 " + T("doc_host_missing", host=h, path=p))
+        if last != sha:
+            lines.append("\u26a0\ufe0f " + T("doc_host_stale", host=h, last=last or "-", sha=sha))
+        lines.append("   " + T("doc_host_fix", host=h))
+    return lines, blocked
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="boobook doctor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config")
+    ap.add_argument("--host", action="append", default=[],
+                    help="also check the deploy on this machine (ssh): package and up.files present, same as here")
     a = ap.parse_args(argv)
     path = C.find_config(a.config)
     cfg = C.load(path)
+    if a.host:
+        lines, blocked = host_report(cfg, a.host)
+        print("\n".join(lines))
+        return 1 if blocked else 0
     lines, blocked = report(cfg, detect(), cfg.get("_path"))
     print("\n".join(lines))
     return 1 if blocked else 0

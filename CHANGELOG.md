@@ -6,6 +6,13 @@ First release, merged from the two copies that were in use: the field-tested wat
 that added card intake and the noise floor.
 
 ### Added
+- **After the first weeks in use.** `boobook up` sends the package, `up.files` (e.g. the intake protocol
+  scripts), the plan and its config as one packed stream over one ssh, skips code the machine already has (by
+  hash) and sends a missing deployed path again on the spot; one line gives size and time. `boobook doctor --host H`
+  checks the deploy on a machine. `boobook intake plan` writes to `<config dir>/plans/` whatever the current
+  directory. Ended chains (ALL_DONE / CHAIN_FAIL / STOPPED, or a `[done]` / `[failed]` / `[stopped]` / `[refused]`
+  note) are never reported as should-be-running; `patrol.mark_ended` (off by default) writes those markers into the
+  expect file; `boobook expect prune [--dry-run] [--yes]` removes finished rows after a backup.
 - **After the remote trial.** Free-card table: a GPU process whose PID this machine cannot see shows as
   "unidentified", and counts as our step when one of our chains watches the card. Events name the machine by the
   alias given to `boobook up` and also carry its `hostname`. `box stop` marks the chain stopped by hand (expect note
