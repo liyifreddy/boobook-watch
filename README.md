@@ -162,6 +162,15 @@ on one of your machines and one relay round against it.
   has run on the two machines above, and the noise floor only saw a card where it could not set a baseline (marked
   "unseen").
 
+## Related tools
+
+Four small tools from the same workflow. Each works on its own.
+
+- [wombat-gate](https://github.com/liyifreddy/wombat-gate): queues Git commits from agents sharing one working tree, each commit limited to named paths.
+- [dingo-pack](https://github.com/liyifreddy/dingo-pack): admits heavy jobs on one machine under memory limits and flags processes stuck in the kernel.
+- [boobook-watch](https://github.com/liyifreddy/boobook-watch) (this repo): keeps unattended GPU job chains on rented machines moving and says when one stops.
+- [shepherd-dispatch](https://github.com/liyifreddy/shepherd-dispatch): runs several CLI coding agents in tmux from one operator agent, with an inbox and resume after restarts.
+
 ## 📄 License
 
 MIT, see [LICENSE](LICENSE).
