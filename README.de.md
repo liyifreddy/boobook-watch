@@ -185,4 +185,4 @@ Vier kleine Werkzeuge aus demselben Arbeitsablauf. Jedes funktioniert für sich 
 
 ## 📄 Lizenz
 
-Wird vor dem ersten öffentlichen Release festgelegt.
+MIT, siehe [LICENSE](LICENSE).
