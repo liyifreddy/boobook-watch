@@ -93,8 +93,8 @@
       "relay": "Staffel",
       "rescue": "Selbsthilfe",
       "patrol": "Rundgang",
-      "intake": "Kartencheck",
-      "contention": "Fremde auf der Karte",
+      "intake": "GPU-Check",
+      "contention": "Fremde auf der GPU",
       "shutdown": "Feierabend"
     },
     "captions": {

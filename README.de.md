@@ -40,8 +40,8 @@ zur Bedienung stammen aus diesem Lauf.
 
 **Optional** (je ein Schalter, standardmäßig aus):
 
-- **Kartencheck** – Neue Maschinen zuerst prüfen. [plan-schema.md](docs/plan-schema.md#intake-card-admission)
-- **Fremde auf der Karte** – Sehen, wer sonst die GPU nutzt. [noise.md](docs/noise.md) · [snapshot.md](docs/snapshot.md)
+- **GPU-Check** – Neue Maschinen zuerst prüfen. [plan-schema.md](docs/plan-schema.md#intake-card-admission)
+- **Fremde auf der GPU** – Sehen, wer sonst die GPU nutzt. [noise.md](docs/noise.md) · [snapshot.md](docs/snapshot.md)
 - **Feierabend** – Pünktlich stoppen, per Flagge abschalten. [release.md](docs/release.md) · [config.md](docs/config.md#optional-deadlines-release-outside-jobs-patrol-checks-all-off-by-default)
 
 <!-- features:end -->
@@ -59,7 +59,7 @@ Ausführlich (englisch): [docs/features-detail.md](docs/features-detail.md).
 | Rundgang über Relay | `boobook relay round` (cron) | ein immer laufender kleiner Rechner |
 | Tafel | `patrol_out/board.md`, `boobook board FILE [--timeline]` | überall |
 | Snapshot | `boobook snapshot --out RUN/machine.json` | GPU-Maschine |
-| Kartencheck | `boobook intake` | dein Rechner → GPU-Maschine |
+| GPU-Check | `boobook intake` | dein Rechner → GPU-Maschine |
 | Auf das Ende einer Kette warten | `scripts/chain_done.sh WATCH_HOME CHAIN` | GPU-Maschine |
 
 **Halte dein Deployment von diesem Code getrennt.** Deine `boobook.json`, die Expect-Datei (was laufen *soll*),
@@ -103,7 +103,7 @@ Jeder Befehl ist `boobook <command>`; die älteren Namen `boobook-<command>` fun
 ## ⚙️ Konfiguration
 
 Eine JSON-Datei (`docs/config.md`); Planformat in `docs/plan-schema.md`. Meldungen auf Englisch oder Chinesisch
-(`lang`). Rauschboden und Tabelle freier Karten: `docs/noise.md`.
+(`lang`). Rauschboden und Tabelle freier GPUs: `docs/noise.md`.
 Optional, standardmäßig aus: Fristen, Freigabe per Markierung, externe Jobs einmal fortsetzen, zusätzliche
 Rundgangsprüfungen (`docs/config.md`, „Optional: deadlines, release, outside jobs, patrol checks“).
 
@@ -156,9 +156,9 @@ und der Baum enthält keine privaten Daten.
 Abschaltungen durch den Anbieter und einen Relay-Rundgang übers Netz. **Bisher auf echten Maschinen ausprobiert:** zwei
 gemietete Container-Maschinen mit je einer GPU (eine NVIDIA L40S, eine L40). Auf der ersten lief eine per ssh mit
 `boobook up` gestartete Kette aus zwei Schritten bis ALL_DONE, `boobook box stop` stoppte eine Kette innerhalb einer
-Runde, die Tafel des Rundgangs über ssh und ihre Tabelle freier Karten passten zur Maschine, GPU-Speicher unter Host-PIDs,
-die der Container nicht sieht, wurde als nicht zugeordnet angezeigt, und der Kartencheck bestand 4/4; auf der zweiten
-bestanden der Hardware-Teil des Kartenchecks und ein 60-Sekunden-CUDA-Lasttest. Noch nicht ausprobiert: ein Relay-Rundgang übers
+Runde, die Tafel des Rundgangs über ssh und ihre Tabelle freier GPUs passten zur Maschine, GPU-Speicher unter Host-PIDs,
+die der Container nicht sieht, wurde als nicht zugeordnet angezeigt, und der GPU-Check bestand 4/4; auf der zweiten
+bestanden der Hardware-Teil des GPU-Checks und ein 60-Sekunden-CUDA-Lasttest. Noch nicht ausprobiert: ein Relay-Rundgang übers
 Netz, eine Abschaltung durch den Anbieter, viele Maschinen zugleich. Bevor du dem Release eine ganze Flotte
 anvertraust, lass eine vollständige Kette auf einer deiner Maschinen und einen Relay-Rundgang dagegen laufen.
 
@@ -167,11 +167,11 @@ anvertraust, lass eine vollständige Kette auf einer deiner Maschinen und einen 
 - Watchdog: nur Linux (`fcntl`, `/proc`, `setsid`). Rundgang: jedes POSIX-System mit ssh.
 - GPU-Auslesen: NVIDIA (`nvidia-smi`) oder keins; andere Hersteller brauchen ein Backend.
 - In Containern können GPU-PIDs zum Namensraum des Hosts gehören; solcher Speicher erscheint als „nicht
-  zugeordnet“ und zählt nicht als Konkurrenz, solange eine deiner Ketten diese Karte bewacht. GPU-Speicher wird
-  pro Karte beurteilt.
+  zugeordnet“ und zählt nicht als Konkurrenz, solange eine deiner Ketten diese GPU bewacht. GPU-Speicher wird
+  pro GPU beurteilt.
 - Abschalten kann es eine Maschine nur, wenn du ihm einen Befehl gibst (`on_chain_end`).
-- Die Module Kartencheck und Rauschboden haben unabhängige Code-Reviews hinter sich; auf echten Maschinen lief der
-  Kartencheck auf den beiden Maschinen oben, der Rauschboden sah nur eine Karte, auf der er keine Basislinie setzen
+- Die Module GPU-Check und Rauschboden haben unabhängige Code-Reviews hinter sich; auf echten Maschinen lief der
+  GPU-Check auf den beiden Maschinen oben, der Rauschboden sah nur eine GPU, auf der er keine Basislinie setzen
   konnte (markiert als „unseen“).
 
 ## Verwandte Werkzeuge
