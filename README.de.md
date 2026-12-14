@@ -9,20 +9,20 @@
 
 🌐 [English](README.md) · [中文](README.zh-CN.md) · **Deutsch**
 
-[![PyPI](https://img.shields.io/pypi/v/boobook-watch)](https://pypi.org/project/boobook-watch/)
+[![test](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml/badge.svg)](https://github.com/liyifreddy/boobook-watch/actions/workflows/test.yml) [![PyPI](https://img.shields.io/pypi/v/boobook-watch)](https://pypi.org/project/boobook-watch/)
 
 > Schnittstellen können sich noch ändern.
-> Maßgeblich ist die englische Fassung. (Übersetzung: Entwurf, noch nicht geprüft.)
+> Maßgeblich ist die englische Fassung.
 
 boobook-watch ist für kleine Teams, die GPU-Maschinen mieten und mehrstufige Jobs (Daten erzeugen → trainieren →
 evaluieren) laufen lassen, während niemand zuschaut. Ein einziges Ziel: **Eine Maschine darf nie unbemerkt leer
-stehen und trotzdem Geld kosten.** Reine Python-Standardbibliothek (`pip install` installiert sonst nichts; auf
+stehen und trotzdem Geld kosten.** Es nutzt nur die Python-Standardbibliothek (`pip install` installiert sonst nichts; auf
 einer GPU-Maschine kopiert `boobook up` das Paket), standardmäßig wird nichts nach außen geschickt, und kein
 Dienst muss erreichbar sein.
 
 Entstanden ist es in einem mehrwöchigen Projekt, in dem Dutzende gemietete GPU-Maschinen rund um die Uhr
-Evaluations- und Datenketten fuhren; die Regeln zu übrig gebliebenen Prozessen, Neustarts, abgelehnten Plänen und
-zum Betrieb stammen aus diesem Lauf.
+Evaluations- und Datenerzeugungsketten fuhren; die Regeln weiter unten zu übrig gebliebenen Prozessen, Neustarts, abgelehnten Plänen und
+zur Bedienung stammen aus diesem Lauf.
 
 ## ✨ Was es kann
 
@@ -35,7 +35,7 @@ zum Betrieb stammen aus diesem Lauf.
 **Kern** (immer an):
 
 - **Staffel** – Ein Schritt fertig, dann der nächste. [how-it-works.md](docs/how-it-works.md)
-- **Selbsthilfe** – Absturz, Neustart, aufräumen, Ausweichplan. [recovery.md](docs/recovery.md)
+- **Selbsthilfe** – Absturz: nochmal, aufräumen, ausweichen. [recovery.md](docs/recovery.md)
 - **Rundgang** – Eine Tafel für alle Maschinen. [patrol.md](docs/patrol.md) · [steward.md](docs/steward.md)
 
 **Optional** (je ein Schalter, standardmäßig aus):
@@ -84,8 +84,8 @@ GPU frei ist, Schritt 2 ausgeführt und `ALL_DONE` geschrieben. Jetzt absichtlic
 --chain hello`, oder ein Done-Flag löschen und neu starten – und den Rundgang laufen lassen: Die Tafel sagt, was
 passiert ist und was du tun musst. Eine mit `box stop` angehaltene Kette gilt als von Hand gestoppt: Der
 Rundgang erwartet sie nicht mehr (Details: [docs/operating.md](docs/operating.md)). Zeilen beendeter Ketten
-entfernt `boobook expect prune` (vorher Sicherungskopie); `boobook doctor --host H` prüft, ob die Installation auf
-einer Maschine vollständig ist. `boobook doctor` zeigt, was auf diesem Rechner geht (WSL und Container können
+entfernt `boobook expect prune` (vorher Sicherungskopie); `boobook doctor --host H` prüft das Deployment auf
+einer Maschine ([docs/operating.md](docs/operating.md)). `boobook doctor` zeigt, was auf diesem Rechner geht (WSL und Container können
 keine GPU-Prozesse auflisten).
 
 **Eigene Jobs:** `plans/hello.json` kopieren, die Befehle in `cmd` eintragen und jeden mit
@@ -94,7 +94,7 @@ keine GPU-Prozesse auflisten).
 keine Adressen, Ports oder Schlüssel) in `~/boobook-deploy/hosts.tsv` eintragen und `boobook up <alias> PLAN`
 benutzen.
 **Dein Rechner schläft nachts:** siehe `docs/relay.md` (fortgeschritten).
-Jeder Befehl ist `boobook <befehl>`; die älteren Namen `boobook-<befehl>` funktionieren weiter.
+Jeder Befehl ist `boobook <command>`; die älteren Namen `boobook-<command>` funktionieren weiter.
 
 ## 🧪 Fehlerfälle auf einem Rechner ausprobieren
 
@@ -105,7 +105,7 @@ Jeder Befehl ist `boobook <befehl>`; die älteren Namen `boobook-<befehl>` funkt
 Eine JSON-Datei (`docs/config.md`); Planformat in `docs/plan-schema.md`. Meldungen auf Englisch oder Chinesisch
 (`lang`). Rauschboden und Tabelle freier Karten: `docs/noise.md`.
 Optional, standardmäßig aus: Fristen, Freigabe per Markierung, externe Jobs einmal fortsetzen, zusätzliche
-Rundgangsprüfungen (`docs/config.md`, „Optional: deadlines, release, outside jobs, patrol checks").
+Rundgangsprüfungen (`docs/config.md`, „Optional: deadlines, release, outside jobs, patrol checks“).
 
 **Zeit:** Du wählst eine IANA-Zone (`display_tz`; `boobook init` übernimmt die deines Rechners). Jede Maschine
 zeigt und liest Zeiten in dieser Zone: `boobook-up` kopiert sie auf die Maschine, Zeiten ohne Offset
@@ -116,29 +116,29 @@ einmal in ihren Ereignissen.
 ## 🔔 Meldungen
 
 Standard: nur Dateien (`events.log`, `status.json`, die Tafel). Optionale Kanäle, alle standardmäßig aus und
-erst nach dem Entdoppeln gespeist: Datei, E-Mail, wandb, Webhook (`docs/notify/`). Warum wir standardmäßig nichts
-verschicken: `docs/design.md`, „Alerts".
+erst nach der Deduplizierung beliefert: Datei, E-Mail, wandb, Webhook (`docs/notify/`). Warum wir standardmäßig nichts
+verschicken: `docs/design.md`, „Alerts“.
 
 ## 🛠️ Betrieb
 
 Wie eine Kette aufgehängt, übergeben und beobachtet wird: `docs/how-it-works.md`. Betriebsregeln:
-`docs/operating.md`. `boobook-done` und der optionale Agent-Wächter: `docs/operating.md`, `docs/steward.md`.
+`docs/operating.md`. `boobook-done` und der optionale Agent-Steward: `docs/operating.md`, `docs/steward.md`.
 
 Fünf Gewohnheiten aus dem langen Lauf und die eine Grenze, die kein Werkzeug auf der Maschine beheben kann:
 `docs/operating.md`.
 
 ## Plattformen und Agenten
 
-| Plattform | Patrouille (dein Rechner) | Watchdog (GPU-Maschine) |
+| Plattform | Rundgang (dein Rechner) | Watchdog (GPU-Maschine) |
 |---|---|---|
 | Linux | 🟡 Testsuite in der CI grün (Ubuntu, Python 3.9–3.13) | ✅ 2026-11: mehrtägige Läufe auf gemieteten Linux-GPU-Maschinen (Container), per ssh gestartet |
 | WSL2 | ✅ 2026-11: entfernte GPU-Maschinen per ssh aus WSL2 überwacht | ✅ 2026-11: lokaler GPU-Test (eine Consumer-GPU); WSL kann keine GPU-Prozesse auflisten, `doctor` sagt das |
 | macOS | 🟡 nur POSIX (ssh, flock); nicht getestet, keine CI | ❌ lokales `up` nur unter Linux |
 | Natives Windows | ❌ benötigt `fcntl` und POSIX-Prozessgruppen; nutze WSL2 | ❌ ebenso |
 
-✅ getestet (Nachweis) · 🟡 abgeleitet (Begründung) · ❌ nicht unterstützt · ❔ nicht getestet. „CI“ bedeutet ein GitHub-Runner, kein echtes Gerät dieser Art.
+✅ getestet (Nachweis) · 🟡 abgeleitet (Begründung) · ❌ nicht unterstützt · ❔ nicht getestet. „CI“ bedeutet einen von GitHub gehosteten Runner, kein echtes Gerät dieser Art.
 
-boobook selbst hängt von keinem Code-Agenten ab. Der optionale Steward führt einen konfigurierten Befehl aus (Beispiele für `opencode run` und `claude -p` in [docs/steward.md](docs/steward.md)); welche Agenten real als Steward liefen: ❔.
+boobook selbst hängt von keinem Code-Agenten ab. Der optionale Steward führt einen konfigurierten Befehl aus (Beispiele für `opencode run` und `claude -p` in [docs/steward.md](docs/steward.md)); welche Agenten tatsächlich als Steward liefen: ❔.
 
 ## ✅ Tests
 
@@ -153,12 +153,12 @@ Endzuständen, der Relay-Schlüssel verweigert alles außer der Sonde, übrig ge
 und der Baum enthält keine privaten Daten.
 
 **Was die lokalen Tests nicht abdecken:** echtes `nvidia-smi`, echtes ssh / scp, PID-Namensräume in Containern,
-Abschaltungen durch den Anbieter und ein Relay-Rundgang übers Netz. **Bisher auf echten Maschinen ausprobiert:** zwei
+Abschaltungen durch den Anbieter und einen Relay-Rundgang übers Netz. **Bisher auf echten Maschinen ausprobiert:** zwei
 gemietete Container-Maschinen mit je einer GPU (eine NVIDIA L40S, eine L40). Auf der ersten lief eine per ssh mit
 `boobook up` gestartete Kette aus zwei Schritten bis ALL_DONE, `boobook box stop` stoppte eine Kette innerhalb einer
-Runde, das Patrol-Board über ssh und seine Tabelle freier Karten passten zur Maschine, GPU-Speicher unter Host-PIDs,
-die der Container nicht sieht, wurde als nicht zuordenbar angezeigt, und der Kartencheck bestand 4/4; auf der zweiten
-bestanden der Hardware-Teil des Kartenchecks und 60 s CUDA-Last. Noch nicht ausprobiert: ein Relay-Rundgang übers
+Runde, die Tafel des Rundgangs über ssh und ihre Tabelle freier Karten passten zur Maschine, GPU-Speicher unter Host-PIDs,
+die der Container nicht sieht, wurde als nicht zugeordnet angezeigt, und der Kartencheck bestand 4/4; auf der zweiten
+bestanden der Hardware-Teil des Kartenchecks und ein 60-Sekunden-CUDA-Lasttest. Noch nicht ausprobiert: ein Relay-Rundgang übers
 Netz, eine Abschaltung durch den Anbieter, viele Maschinen zugleich. Bevor du dem Release eine ganze Flotte
 anvertraust, lass eine vollständige Kette auf einer deiner Maschinen und einen Relay-Rundgang dagegen laufen.
 
@@ -167,7 +167,7 @@ anvertraust, lass eine vollständige Kette auf einer deiner Maschinen und einen 
 - Watchdog: nur Linux (`fcntl`, `/proc`, `setsid`). Rundgang: jedes POSIX-System mit ssh.
 - GPU-Auslesen: NVIDIA (`nvidia-smi`) oder keins; andere Hersteller brauchen ein Backend.
 - In Containern können GPU-PIDs zum Namensraum des Hosts gehören; solcher Speicher erscheint als „nicht
-  zugeordnet" und zählt nicht als Konkurrenz, solange eine deiner Ketten diese Karte bewacht. GPU-Speicher wird
+  zugeordnet“ und zählt nicht als Konkurrenz, solange eine deiner Ketten diese Karte bewacht. GPU-Speicher wird
   pro Karte beurteilt.
 - Abschalten kann es eine Maschine nur, wenn du ihm einen Befehl gibst (`on_chain_end`).
 - Die Module Kartencheck und Rauschboden haben unabhängige Code-Reviews hinter sich; auf echten Maschinen lief der
